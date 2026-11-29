@@ -4764,6 +4764,29 @@ function htmlToPlainText(html) {
   return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+async function copyPlainText(value) {
+  const text = String(value == null ? '' : value);
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 async function copyRichItem(title, plainBody, htmlBody) {
   const plain = [title, String(plainBody || '').trim()].filter(Boolean).join('\n\n');
   const html = `<h1>${escapeHtml(title)}</h1>`
@@ -4923,7 +4946,10 @@ function safeNoteHtml(value, preview = false) {
     if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue || '').replace(/\n/g, '<br>');
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
-    if (tag === 'PRE') return `<pre>${escapeHtml(notePreText(node))}</pre>`;
+    if (tag === 'PRE') {
+      const plain = escapeHtml(notePreText(node)).replace(/\n/g, '<br>');
+      return preview ? plain : `<pre>${plain}</pre>`;
+    }
     const inner = Array.from(node.childNodes).map(walk).join('');
     if (tag === 'BR') return '<br>';
     if (tag === 'B' || tag === 'STRONG') return `<strong>${inner}</strong>`;
@@ -5015,6 +5041,38 @@ function itemNumberNode(itemNumber) {
   });
 }
 
+function decorateCodeBlocks(root) {
+  for (const pre of Array.from(root.querySelectorAll('pre'))) {
+    const wrap = el('div', { class: 'code-block' });
+    pre.replaceWith(wrap);
+    wrap.append(pre);
+    const raw = notePreText(pre);
+    const button = el('button', {
+      type: 'button',
+      class: 'code-copy',
+      title: 'Copy code',
+      'aria-label': 'Copy code block',
+      html: ICON('copy', 'ic'),
+    });
+    button.addEventListener('pointerdown', (event) => event.stopPropagation());
+    button.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      if (!(await copyPlainText(raw))) {
+        toast('Copy failed');
+        return;
+      }
+      button.innerHTML = ICON('check', 'ic');
+      button.classList.add('copied');
+      clearTimeout(button._copyReset);
+      button._copyReset = setTimeout(() => {
+        button.innerHTML = ICON('copy', 'ic');
+        button.classList.remove('copied');
+      }, 2000);
+    });
+    wrap.append(button);
+  }
+}
+
 function noteRow(note, options = {}) {
   const folder = listById(note.folder_id);
   const attachments = attachmentsFor('note', note.id);
@@ -5042,16 +5100,20 @@ function noteRow(note, options = {}) {
         ])
         : itemNumberNode(noteNumber),
     ]),
-    note.body ? el('div', { class: 'reminder-notes' }, [
-      el('div', {
-        class: 'reminder-note-preview',
-        html: note.body_format === 'html' ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
-      }),
-      el('div', {
+    note.body ? (() => {
+      const full = el('div', {
         class: 'reminder-note-full',
         html: note.body_format === 'html' ? safeNoteHtml(note.body, false) : noteMarkdownHtml(note.body),
-      }),
-    ]) : null,
+      });
+      if (note.body_format === 'html') decorateCodeBlocks(full);
+      return el('div', { class: 'reminder-notes' }, [
+        el('div', {
+          class: 'reminder-note-preview',
+          html: note.body_format === 'html' ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
+        }),
+        full,
+      ]);
+    })() : null,
   ]);
   const extras = attachmentExtras(attachments);
   if (extras) body.append(extras);

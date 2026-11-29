@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.3
+
+- **Copy buttons on code blocks** - In an expanded note, every `<pre>` code block gets a small icon-only Copy button in its top-right corner. It copies only that block's exact raw text, switches to a checkmark for about two seconds, and then returns to the copy icon. The button appears on desktop hover or keyboard focus and is always visible on touch. Block quotes and other elements are unchanged.
+- **Plain-text collapsed previews** - A collapsed note card no longer renders code-block shading, background, border, monospace text or padding. Code-block content shows as ordinary two-line preview text; the formatted block and its Copy button appear only after expanding the note.
+- Service worker cache bumped to `workspace-v5.19.3`.
+
 ## What's New in v5.19.2
 
 - **Thin card action strip** - The divider above the Copy/Edit/Move/Highlight/Delete row is gone. Buttons are 30px with no gap between them, and the row uses the same 6px padding above and below, so it reads as one compact strip instead of a second content block.

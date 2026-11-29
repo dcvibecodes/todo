@@ -4677,6 +4677,36 @@ body.sheet-open .sidebar {
   tab-size: 4;
 }
 
+.code-block { position: relative; }
+.code-block pre { padding-right: 42px; }
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--elev);
+  color: var(--text-3);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.code-block:hover .code-copy,
+.code-block:focus-within .code-copy { opacity: 1; }
+.code-copy:hover,
+.code-copy:focus-visible { background: var(--fill); color: var(--text); outline: none; }
+.code-copy.copied { color: var(--text); }
+.code-copy .ic { width: 15px; height: 15px; }
+@media (hover: none) {
+  .code-copy { opacity: 1; }
+}
+
 .note-rich code,
 .reminder-notes code {
   padding: 1px 4px;
