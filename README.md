@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.0
+
+- **Dedicated card action row** - Every Reminder, Note and Doc card now has an always-visible action row below its content, separated by a thin divider. Desktop order is Copy, Edit, Move to folder, Highlight, Delete; phone order is Copy, Edit, Move, Highlight, with swipe-left Delete unchanged. The Move control is now available on phones too. All buttons keep the existing SVG icon set and low-contrast styling; the highlighter icon is new.
+- **Highlight across all tenants** - Any Reminder, Note or Doc can carry one of six subtle highlights: yellow, green, blue, pink, purple or gray, plus None to clear. The card gets a soft wash and a thin deeper left accent; text, layout and row height are unchanged. The Highlight icon opens the same swatch popover on phone and desktop and closes after a pick. `highlight` is stored on the item, returned by state/search/backup, accepted by the existing PATCH APIs and survives folder moves. Filtering by highlight is not included yet.
+- Service worker cache bumped to `workspace-v5.19.0`.
+
 ## What's New in v5.18.4
 
 - **Sort uses the empty corner** - When a view has no Completed control (All, Today, Scheduled, Flagged, In progress, Completed, Notes and Docs), the Sort icon now moves into the second toolbar column where Completed would sit, so the right corner is not left empty. Reminders list views keep Sort in the first column and Completed in the second. The count still never moves either icon, and `99+` remains the cap.

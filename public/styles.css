@@ -526,6 +526,7 @@ body.gate-open {
   .check::after,
   .row-copy::after,
   .row-edit::after,
+  .row-highlight::after,
   .doc-download::after,
   .row-delete::after,
   .list-grip::after,
@@ -551,6 +552,7 @@ body.gate-open {
   .sort-order-toggle::after { inset: -8px -8px; }
   .row-copy::after { inset: -5px; }
   .row-edit::after { inset: -5px; }
+  .row-highlight::after { inset: -5px; }
   .doc-download::after { inset: -5px; }
   .row-delete::after { inset: -5px; }
   .list-grip::after { inset: -11px; }
@@ -1512,8 +1514,9 @@ body.flipping .reminder-group { overflow: visible; }
 .swipe-content {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   min-height: 64px;
   padding: 14px;
   background: var(--surface);
@@ -1523,8 +1526,15 @@ body.flipping .reminder-group { overflow: visible; }
 
 .swipe-content.swiping { transition: none; user-select: none; -webkit-user-select: none; }
 
+.row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
 /* Title-only rows centre the check; rows with a note/link/meta keep it on the title line. */
-.reminder--single .swipe-content { align-items: center; }
+.reminder--single .row-main { align-items: center; }
 .reminder--single .check { margin-top: 0; }
 
 .reminder:hover .swipe-content { background: var(--elev); }
@@ -1638,35 +1648,27 @@ body.flipping .reminder-group { overflow: visible; }
 }
 .sort-menu-item.sort-subitem { padding-left: 26px; }
 
-.row-tools {
+.card-actions {
   display: flex;
   align-items: center;
-  align-self: center;
-  flex: none;
-  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
 }
-@media (min-width: 900px) {
-  .row-tools {
-    display: grid;
-    grid-template-columns: repeat(2, 34px);
-    align-content: center;
-    justify-items: center;
-    gap: 2px;
-  }
-  .row-tools.delete-confirming .item-move-control { display: none; }
-  .row-tools.delete-confirming .row-delete.confirming {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-width: 0;
-    padding: 0 6px;
-    justify-self: stretch;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
+.card-actions.delete-confirming > :not(.row-delete) { display: none; }
+.card-actions.delete-confirming .row-delete.confirming {
+  width: auto;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 0.6875rem;
+  white-space: nowrap;
 }
 
 .item-move-control {
-  display: none;
+  display: grid;
   width: 34px;
   height: 34px;
   flex: none;
@@ -1686,8 +1688,73 @@ body.flipping .reminder-group { overflow: visible; }
 .reminder:hover .item-move-control { opacity: 0.9; }
 .item-move-control:hover { background: var(--fill); color: var(--text); opacity: 1; }
 .item-move-control:focus-visible { opacity: 1; background: var(--fill); color: var(--text); }
-@media (min-width: 900px) and (pointer: fine) {
-  .item-move-control { display: grid; }
+
+
+/* Highlight: subtle card wash plus a thin left accent, shared by all tenants. */
+.reminder.highlight-yellow { --hl-swatch: #d7b64a; }
+.reminder.highlight-green { --hl-swatch: #6baa79; }
+.reminder.highlight-blue { --hl-swatch: #5f93cf; }
+.reminder.highlight-pink { --hl-swatch: #d47c9f; }
+.reminder.highlight-purple { --hl-swatch: #9b82cf; }
+.reminder.highlight-gray { --hl-swatch: #9a948c; }
+.reminder[class*="highlight-"] {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--hl-swatch) 68%, var(--text));
+}
+.reminder[class*="highlight-"] .swipe-content {
+  background: color-mix(in srgb, var(--hl-swatch) 9%, var(--surface));
+}
+.reminder[class*="highlight-"]:hover .swipe-content {
+  background: color-mix(in srgb, var(--hl-swatch) 13%, var(--elev));
+}
+
+.highlight-picker {
+  position: fixed;
+  z-index: 71;
+  min-width: 190px;
+  padding: 10px;
+  background: var(--elev);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+.highlight-picker-title {
+  margin: 0 2px 8px;
+  color: var(--text-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.highlight-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.highlight-swatch {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--hl-swatch) 70%, var(--text));
+  border-radius: 50%;
+  background: var(--hl-swatch);
+  cursor: pointer;
+}
+.highlight-swatch.selected {
+  box-shadow: 0 0 0 2px var(--elev), 0 0 0 4px var(--text);
+}
+.highlight-none {
+  background: transparent;
+  border: 1.5px dashed var(--text-3);
+}
+.hl-yellow { --hl-swatch: #d7b64a; }
+.hl-green { --hl-swatch: #6baa79; }
+.hl-blue { --hl-swatch: #5f93cf; }
+.hl-pink { --hl-swatch: #d47c9f; }
+.hl-purple { --hl-swatch: #9b82cf; }
+.hl-gray { --hl-swatch: #9a948c; }
+@media (pointer: coarse) {
+  .highlight-swatch { width: 30px; height: 30px; }
 }
 
 .move-picker {
@@ -1754,6 +1821,7 @@ body.selection-mode .item-move-control { display: none; }
 
 .row-copy,
 .row-edit,
+.row-highlight,
 .doc-download {
   position: relative;
   flex: none;
@@ -1772,17 +1840,23 @@ body.selection-mode .item-move-control { display: none; }
 
 .row-copy .ic,
 .row-edit .ic,
+.row-highlight .ic,
 .doc-download .ic { width: 15px; height: 15px; }
+
+.row-highlight.has-highlight { opacity: 0.9; }
 
 .reminder:hover .row-copy,
 .row-copy:focus-visible,
 .reminder:hover .row-edit,
 .row-edit:focus-visible,
+.reminder:hover .row-highlight,
+.row-highlight:focus-visible,
 .reminder:hover .doc-download,
 .doc-download:focus-visible { opacity: 0.9; }
 
 .row-copy:hover,
 .row-edit:hover,
+.row-highlight:hover,
 .doc-download:hover { background: var(--fill); color: var(--text); opacity: 1; }
 
 .row-delete {
@@ -1873,6 +1947,9 @@ html.deleting-row #content { overflow-anchor: none; }
 
 @media (hover: none) {
   .row-delete { display: none; }
+}
+@media (max-width: 899px) {
+  .card-actions .row-delete { display: none; }
 }
 
 .reminder.done .check {
@@ -3559,7 +3636,9 @@ body.sheet-open .sidebar {
 /* ---------- Compact density (opt-in) ---------- */
 
 [data-density="compact"] .list-row { min-height: 0; padding: 6px 8px; }
-[data-density="compact"] .swipe-content { min-height: 0; padding: 8px 12px; gap: 10px; }
+[data-density="compact"] .swipe-content { min-height: 0; padding: 8px 12px; }
+[data-density="compact"] .row-main { gap: 10px; }
+[data-density="compact"] .card-actions { margin-top: 7px; padding-top: 6px; }
 [data-density="compact"] .reminder-due { font-size: 0.7rem; }
 [data-density="compact"] .reminder-meta { font-size: 0.7rem; gap: 8px; }
 [data-density="compact"] .reminder-notes { font-size: 0.75rem; }
@@ -4129,8 +4208,8 @@ body.sheet-open .sidebar {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.note-row .swipe-content { align-items: flex-start; }
-.doc-row .swipe-content { align-items: center; }
+.note-row .row-main { align-items: flex-start; }
+.doc-row .row-main { align-items: center; }
 
 
 
@@ -4647,15 +4726,6 @@ body.sheet-open .sidebar {
   /* Sort/Order values use the notes-preview size, not title size. */
   html body .sort-control select {
     font-size: 0.8125rem !important;
-  }
-}
-
-/* Mobile rows: stack Copy above Edit so the note/title preview keeps its width. */
-@media (max-width: 899px) {
-  .row-tools {
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
   }
 }
 
@@ -5607,7 +5677,7 @@ body.selection-mode .note-row .swipe-content,
 body.selection-mode .doc-row .swipe-content,
 body.selection-mode .reminder .swipe-content { padding-left: 48px; }
 body.selection-mode .reminder .check { display: none; }
-body.selection-mode .row-tools,
+body.selection-mode .card-actions,
 body.selection-mode .row-actions,
 body.selection-mode .doc-download { display: none; }
 body.selection-mode .swipe-content { cursor: pointer; }

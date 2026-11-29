@@ -1347,6 +1347,7 @@ function hideUsernameGate() {
 
 function showAuth() {
   closeMovePicker();
+  closeHighlightPicker();
   resetScratchpadState();
   document.body.classList.remove('app-loading');
   state.authenticated = false;
@@ -2739,6 +2740,7 @@ function animateListRects(before) {
 function render() {
   closeStatusMenu();
   closeMovePicker();
+  closeHighlightPicker();
   const flip = animateNextRender
     ? captureRects('#content .reminder[data-reminder-id]', (node) => node.dataset.reminderId)
     : null;
@@ -5082,12 +5084,16 @@ function noteRow(note, options = {}) {
     html: ICON('x', 'ic'),
     onclick: (event) => { event.stopPropagation(); handleNoteDelete(note, event.currentTarget); },
   });
-  const tools = el('div', { class: 'row-tools' }, [copy, edit, remove]);
+  const move = itemMoveControl({
+    type: 'note', id: note.id, folderId: note.folder_id, tenant: 'notes', label: note.title,
+  });
+  const highlight = highlightButton('note', note, note.title);
   const row = swipeRow({
-    class: 'note-row',
+    class: 'note-row' + highlightRowClass(note),
     color: folder ? colorVar(folder.color) : colorVar('gray'),
     data: { 'data-note-id': note.id, 'data-reminder-id': 'note-' + note.id },
     label: note.title,
+    actions: cardActionBar([copy, edit, move, highlight, remove]),
     onDelete: (button) => handleNoteDelete(note, button),
     onClick: (event) => {
       const row = event.currentTarget;
@@ -5105,12 +5111,9 @@ function noteRow(note, options = {}) {
       const noteEl = row.querySelector('.reminder-notes');
       if (noteEl) toggleNoteForRow(row, noteEl);
     },
-    content: [body, tools],
+    content: [body],
   });
   row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
-  makeItemMoveControl(row, {
-    type: 'note', id: note.id, folderId: note.folder_id, tenant: 'notes', label: note.title,
-  });
   attachManualOrderControls(row, 'note', note.id, note.title);
   return row;
 }
@@ -5155,6 +5158,33 @@ function docRow(doc, options = {}) {
       html: ICON('download', 'ic'),
     }),
   ]);
+  const copy = el('button', {
+    type: 'button',
+    class: 'row-copy',
+    title: 'Copy file details',
+    'aria-label': `Copy ${doc.name}`,
+    html: ICON('copy', 'ic'),
+    onclick: async (event) => {
+      event.stopPropagation();
+      const description = doc.description || '';
+      const htmlBody = description
+        ? `<div>${escapeHtml(description).replace(/\n/g, '<br>')}</div>`
+        : '';
+      await copyRichItem(doc.name, description, htmlBody);
+    },
+  });
+  const edit = el('button', {
+    type: 'button',
+    class: 'row-edit',
+    title: 'Edit file',
+    'aria-label': `Edit ${doc.name}`,
+    html: ICON('pencil', 'ic'),
+    onclick: (event) => { event.stopPropagation(); openDocSheet(doc); },
+  });
+  const move = itemMoveControl({
+    type: 'doc', id: doc.id, folderId: doc.folder_id, tenant: 'docs', label: doc.name,
+  });
+  const highlight = highlightButton('doc', doc, doc.name);
   const remove = el('button', {
     type: 'button',
     class: 'row-delete',
@@ -5162,13 +5192,13 @@ function docRow(doc, options = {}) {
     html: ICON('x', 'ic'),
     onclick: (event) => { event.stopPropagation(); handleDocDelete(doc, event.currentTarget); },
   });
-  const tools = el('div', { class: 'row-tools' }, [remove]);
   const row = swipeRow({
-    class: 'doc-row',
+    class: 'doc-row' + highlightRowClass(doc),
     color: folder ? colorVar(folder.color) : colorVar('gray'),
     data: { 'data-doc-id': doc.id },
     label: doc.name,
     icon: docIconForName(doc.name),
+    actions: cardActionBar([copy, edit, move, highlight, remove]),
     onDelete: (button) => handleDocDelete(doc, button),
     onClick: (event) => {
       if (event.target.closest('a, button, input, textarea, select')) return;
@@ -5184,12 +5214,9 @@ function docRow(doc, options = {}) {
       }
       openDocSheet(doc);
     },
-    content: [body, side, tools],
+    content: [body, side],
   });
   row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
-  makeItemMoveControl(row, {
-    type: 'doc', id: doc.id, folderId: doc.folder_id, tenant: 'docs', label: doc.name,
-  });
   const docDragEnd = () => { lastDocDragEnd = Date.now(); };
   const docIcon = row.querySelector('.doc-icon');
   if (docIcon) docIcon.title = 'Drag out to copy file';
@@ -5340,10 +5367,7 @@ function initMovePicker() {
   }, true);
 }
 
-function makeItemMoveControl(row, item) {
-  if (!window.matchMedia('(pointer: fine)').matches) return;
-  const tools = row.querySelector('.row-tools');
-  if (!tools || tools.querySelector('.item-move-control')) return;
+function itemMoveControl(item) {
   const control = el('span', {
     class: 'item-move-control',
     role: 'button',
@@ -5354,9 +5378,6 @@ function makeItemMoveControl(row, item) {
     'aria-expanded': 'false',
     html: ICON('move-folder', 'ic'),
   });
-  const remove = tools.querySelector('.row-delete');
-  if (remove) tools.insertBefore(control, remove);
-  else tools.append(control);
   control.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -5369,6 +5390,170 @@ function makeItemMoveControl(row, item) {
     event.stopPropagation();
     openMovePicker(control, item);
   });
+  return control;
+}
+
+const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'purple', 'gray'];
+const HIGHLIGHT_LABELS = {
+  yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple', gray: 'Gray',
+};
+
+let highlightPicker = null;
+
+function closeHighlightPicker({ focus = false } = {}) {
+  if (!highlightPicker) return;
+  const current = highlightPicker;
+  highlightPicker = null;
+  current.element.remove();
+  current.anchor.setAttribute('aria-expanded', 'false');
+  if (focus && current.anchor.isConnected) {
+    try { current.anchor.focus({ preventScroll: true }); } catch { current.anchor.focus(); }
+  }
+}
+
+function openHighlightPicker(anchor, { type, item, label }) {
+  if (highlightPicker && highlightPicker.anchor === anchor) {
+    closeHighlightPicker({ focus: true });
+    return;
+  }
+  closeHighlightPicker();
+  closeMovePicker();
+  closeSortPopover();
+  const pop = el('div', {
+    id: 'highlight-picker',
+    class: 'highlight-picker',
+    role: 'dialog',
+    'aria-label': 'Highlight color',
+  });
+  pop.append(el('div', { class: 'highlight-picker-title', text: 'Highlight' }));
+  const swatches = el('div', { class: 'highlight-swatches' });
+  for (const color of HIGHLIGHT_COLORS) {
+    const selected = item.highlight === color;
+    const button = el('button', {
+      type: 'button',
+      class: `highlight-swatch hl-${color}` + (selected ? ' selected' : ''),
+      title: HIGHLIGHT_LABELS[color],
+      'aria-label': `${HIGHLIGHT_LABELS[color]}${selected ? ' (selected)' : ''}`,
+      'aria-pressed': selected ? 'true' : 'false',
+    });
+    button.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      closeHighlightPicker();
+      await setItemHighlight(type, item, color);
+    });
+    swatches.append(button);
+  }
+  const noneSelected = !item.highlight;
+  const none = el('button', {
+    type: 'button',
+    class: 'highlight-swatch highlight-none' + (noneSelected ? ' selected' : ''),
+    title: 'None',
+    'aria-label': `No highlight${noneSelected ? ' (selected)' : ''}`,
+    'aria-pressed': noneSelected ? 'true' : 'false',
+  });
+  none.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    closeHighlightPicker();
+    await setItemHighlight(type, item, null);
+  });
+  swatches.append(none);
+  pop.append(swatches);
+  document.body.append(pop);
+  highlightPicker = { element: pop, anchor };
+  anchor.setAttribute('aria-expanded', 'true');
+  const rect = anchor.getBoundingClientRect();
+  const width = pop.offsetWidth;
+  const height = pop.offsetHeight;
+  const margin = 8;
+  const left = Math.min(
+    Math.max(margin, rect.right - width),
+    window.innerWidth - width - margin,
+  );
+  let top = rect.bottom + 6;
+  if (top + height > window.innerHeight - margin) top = Math.max(margin, rect.top - height - 6);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+  const first = pop.querySelector('.highlight-swatch.selected') || pop.querySelector('.highlight-swatch');
+  if (first) first.focus({ preventScroll: true });
+}
+
+function initHighlightPicker() {
+  document.addEventListener('pointerdown', (event) => {
+    if (!highlightPicker) return;
+    if (highlightPicker.element.contains(event.target) || highlightPicker.anchor.contains(event.target)) return;
+    closeHighlightPicker();
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (!highlightPicker || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeHighlightPicker({ focus: true });
+  }, true);
+  window.addEventListener('resize', () => closeHighlightPicker());
+  window.addEventListener('scroll', (event) => {
+    if (!highlightPicker) return;
+    if (event.target instanceof Node && highlightPicker.element.contains(event.target)) return;
+    closeHighlightPicker();
+  }, true);
+}
+
+function applyItemHighlight(type, id, color) {
+  const collections = type === 'reminder'
+    ? [state.reminders, state.searchOpen, state.searchCompleted]
+    : type === 'note' ? [state.notes, state.searchNotes] : [state.docs, state.searchDocs];
+  for (const collection of collections) {
+    const item = collection && collection.find((entry) => entry.id === id);
+    if (item) item.highlight = color;
+  }
+  const selector = type === 'reminder'
+    ? `[data-reminder-id="${id}"]`
+    : type === 'note' ? `[data-note-id="${id}"]` : `[data-doc-id="${id}"]`;
+  for (const row of $$(selector)) {
+    for (const name of HIGHLIGHT_COLORS) row.classList.toggle(`highlight-${name}`, name === color);
+    const button = row.querySelector('.row-highlight');
+    if (button) {
+      button.classList.toggle('has-highlight', Boolean(color));
+      button.title = color ? `Highlight: ${HIGHLIGHT_LABELS[color]}` : 'Highlight';
+    }
+  }
+}
+
+async function setItemHighlight(type, item, color) {
+  const pathname = type === 'reminder' ? '/api/reminders/' + item.id
+    : type === 'note' ? '/api/notes/' + item.id : '/api/docs/' + item.id;
+  try {
+    await api(pathname, { method: 'PATCH', body: { highlight: color } });
+    applyItemHighlight(type, item.id, color);
+  } catch (err) {
+    toast(err.message || 'Could not update highlight');
+  }
+}
+
+function highlightButton(type, item, label) {
+  const has = Boolean(item.highlight);
+  const button = el('button', {
+    type: 'button',
+    class: 'row-highlight' + (has ? ' has-highlight' : ''),
+    title: has ? `Highlight: ${HIGHLIGHT_LABELS[item.highlight] || item.highlight}` : 'Highlight',
+    'aria-label': `Highlight ${label}`,
+    'aria-haspopup': 'dialog',
+    'aria-expanded': 'false',
+    html: ICON('highlighter', 'ic'),
+  });
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openHighlightPicker(button, { type, item, label });
+  });
+  button.addEventListener('pointerdown', (event) => event.stopPropagation());
+  return button;
+}
+
+function cardActionBar(actions) {
+  return el('div', { class: 'card-actions', role: 'group', 'aria-label': 'Item actions' }, actions);
+}
+
+function highlightRowClass(item) {
+  return item && item.highlight ? ` highlight-${item.highlight}` : '';
 }
 
 async function moveItemToFolder(item, folder) {
@@ -5805,7 +5990,7 @@ function moveManualRowToEdge(row, kind, edge) {
 
 function attachManualOrderControls(row, kind, id, label) {
   if (!manualModeForView(state.view)) return;
-  const content = row.querySelector('.swipe-content');
+  const content = row.querySelector('.row-main') || row.querySelector('.swipe-content');
   if (!content) return;
   const grip = el('button', {
     type: 'button',
@@ -5837,7 +6022,7 @@ function attachManualOrderControls(row, kind, id, label) {
   requestAnimationFrame(() => updateManualMoveButtons(row));
 }
 
-function swipeRow({ class: extraClass, color, data, label, onDelete, content, icon, onClick }) {
+function swipeRow({ class: extraClass, color, data, label, onDelete, content, icon, actions, onClick }) {
   const background = el('div', { class: 'swipe-bg', 'aria-hidden': 'true' }, [
     el('button', {
       type: 'button',
@@ -5851,12 +6036,15 @@ function swipeRow({ class: extraClass, color, data, label, onDelete, content, ic
     ]),
   ]);
   const leading = icon ? [el('span', { class: 'doc-icon', html: ICON(icon, 'ic') })] : [];
+  const rowMain = el('div', { class: 'row-main' }, [...leading, ...content]);
+  const inside = [rowMain];
+  if (actions) inside.push(actions);
   return el('div', {
     class: 'reminder ' + extraClass,
     style: { '--c': color },
     ...data,
     onclick: onClick,
-  }, [background, el('div', { class: 'swipe-content' }, [...leading, ...content])]);
+  }, [background, el('div', { class: 'swipe-content' }, inside)]);
 }
 
 function docFormatInfo(name) {
@@ -6429,7 +6617,7 @@ function armInlineDelete(button, row, label) {
   }
   button.dataset.confirm = '1';
   button.classList.add('confirming');
-  button.closest('.row-tools')?.classList.add('delete-confirming');
+  button.closest('.card-actions')?.classList.add('delete-confirming');
   button.textContent = 'Confirm?';
   button.setAttribute('aria-label', `Confirm delete ${label}`);
   button._confirmTimer = setTimeout(() => resetRowDelete(button), INLINE_CONFIRM_MS);
@@ -7486,7 +7674,11 @@ function reminderRow(reminder, options = {}) {
     },
   });
 
-  const tools = el('div', { class: 'row-tools' }, [copy, edit, remove]);
+  const move = itemMoveControl({
+    type: 'reminder', id: reminder.id, folderId: reminder.list_id, tenant: 'reminders', label: reminder.title,
+  });
+  const highlight = highlightButton('reminder', reminder, reminder.title);
+  const actionRow = cardActionBar([copy, edit, move, highlight, remove]);
 
   const deleteAction = el('button', {
     type: 'button',
@@ -7502,7 +7694,8 @@ function reminderRow(reminder, options = {}) {
     el('span', { html: ICON('x', 'ic') }),
   ]);
 
-  const content = el('div', { class: 'swipe-content' }, dayPreview ? [check, body] : [check, body, tools]);
+  const rowMain = el('div', { class: 'row-main' }, [check, body]);
+  const content = el('div', { class: 'swipe-content' }, dayPreview ? [rowMain] : [rowMain, actionRow]);
   const background = el('div', { class: 'swipe-bg', 'aria-hidden': 'true' }, [deleteAction]);
 
   // A title-only row (no meta, notes, or links) has a body shorter than the
@@ -7529,6 +7722,7 @@ function reminderRow(reminder, options = {}) {
       + (inProgress ? ' in-progress' : '')
       + (completionClass ? ` ${completionClass}` : '')
       + (titleOnly ? ' reminder--single' : '')
+      + highlightRowClass(reminder)
       + (state.justAddedId === reminder.id ? ' entering' : ''),
     style: { '--c': color },
     'data-reminder-id': reminder.id,
@@ -7556,9 +7750,6 @@ function reminderRow(reminder, options = {}) {
   }, dayPreview ? [content] : [background, content]);
   if (!dayPreview) {
     row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
-    makeItemMoveControl(row, {
-      type: 'reminder', id: reminder.id, folderId: reminder.list_id, tenant: 'reminders', label: reminder.title,
-    });
     attachManualOrderControls(row, 'reminder', reminder.id, reminder.title);
   }
   return row;
@@ -7569,7 +7760,7 @@ function resetRowDelete(button) {
   clearTimeout(button._confirmTimer);
   button.dataset.confirm = '';
   button.classList.remove('confirming');
-  button.closest('.row-tools')?.classList.remove('delete-confirming');
+  button.closest('.card-actions')?.classList.remove('delete-confirming');
   button.innerHTML = ICON('x', 'ic');
   button.setAttribute('aria-label', button.dataset.origLabel || 'Delete item');
 }
@@ -7586,7 +7777,7 @@ function handleRowDelete(reminder, button) {
     if (!button.dataset.origLabel) button.dataset.origLabel = button.getAttribute('aria-label') || 'Delete item';
     button.dataset.confirm = '1';
     button.classList.add('confirming');
-    button.closest('.row-tools')?.classList.add('delete-confirming');
+    button.closest('.card-actions')?.classList.add('delete-confirming');
     button.textContent = 'Confirm?';
     button.setAttribute('aria-label', 'Confirm delete');
     clearTimeout(button._confirmTimer);
@@ -10022,6 +10213,7 @@ function finishSheetClose(sheet) {
 function openSheet(selector) {
   if (scratchpadState.open) closeScratchpad();
   closeMovePicker();
+  closeHighlightPicker();
   if (!$$('.sheet').some((sheet) => !sheet.hidden)) {
     lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
@@ -12197,6 +12389,7 @@ initPullToRefresh();
 initDayPeek();
 initFileDragSuppression();
 initMovePicker();
+initHighlightPicker();
 initScratchpad();
 initSidebarResizer();
 function onScrollActivity() {

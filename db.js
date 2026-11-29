@@ -394,6 +394,15 @@ async function init() {
   await addItemNumberColumn('reminders');
   await addItemNumberColumn('notes');
   await addItemNumberColumn('attachments');
+  const addHighlightColumn = async (table) => {
+    const columns = await all(`PRAGMA table_info(${table})`);
+    if (!columns.some((column) => column.name === 'highlight')) {
+      await run(`ALTER TABLE ${table} ADD COLUMN highlight TEXT`);
+    }
+  };
+  await addHighlightColumn('reminders');
+  await addHighlightColumn('notes');
+  await addHighlightColumn('attachments');
   for (const row of await all('SELECT id FROM reminders WHERE item_number IS NULL ORDER BY id')) {
     await run('UPDATE reminders SET item_number = ? WHERE id = ?', [row.id, row.id]);
   }

@@ -29,6 +29,12 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const SESSION_SECRET_KEY = 'session_secret';
 const DEFAULT_LIST_COLOR = 'blue';
 const LIST_COLORS = new Set(['red', 'rose', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'slate', 'gray']);
+const HIGHLIGHTS = new Set(['yellow', 'green', 'blue', 'pink', 'purple', 'gray']);
+function parseHighlight(value) {
+  if (value === null || value === '') return { ok: true, value: null };
+  const valueString = String(value);
+  return HIGHLIGHTS.has(valueString) ? { ok: true, value: valueString } : { ok: false };
+}
 const NOTES_MAX = 50000;
 const NOTE_BODY_MAX = 200000;
 const TENANTS = new Set(['reminders', 'notes', 'docs']);
@@ -2394,15 +2400,15 @@ async function main() {
   async function buildExportPayload(userId) {
     const settings = await getSettings();
     const lists = await db.all('SELECT id, name, color, sort_order, completed_retention, manual_order, manual_order_revision, tenant, created_at FROM lists ORDER BY tenant, sort_order, id');
-    const reminders = await db.all(`SELECT id, item_number, list_id, title, notes, due_at, has_time, completed,
+    const reminders = await db.all(`SELECT id, item_number, highlight, list_id, title, notes, due_at, has_time, completed,
       completed_at, in_progress_at, urgent, repeat_rule, time_model, time_zone, snoozed_until,
       sort_order, manual_position, created_at, updated_at, revision FROM reminders WHERE deleted_at IS NULL ORDER BY id`);
     const occurrences = await db.all(
       `SELECT reminder_id, occurrence_at, status, title, notes, list_id, urgent,
          completed_at, created_at FROM reminder_occurrences ORDER BY id`
     );
-    const notes = await db.all('SELECT id, item_number, folder_id, title, body, body_format, manual_position, created_at, updated_at FROM notes WHERE deleted_at IS NULL ORDER BY id');
-    const docs = await db.all(`SELECT id, item_number, folder_id, name, description, mime, size, stored_size,
+    const notes = await db.all('SELECT id, item_number, highlight, folder_id, title, body, body_format, manual_position, created_at, updated_at FROM notes WHERE deleted_at IS NULL ORDER BY id');
+    const docs = await db.all(`SELECT id, item_number, highlight, folder_id, name, description, mime, size, stored_size,
       original_size, compression, optimization, revision, manual_position, created_at, stored_name
       FROM attachments WHERE owner_type = 'doc' AND deleted_at IS NULL ORDER BY id`);
     const attachments = await db.all(`SELECT id, tenant, owner_type, owner_id, folder_id, name,
@@ -2649,15 +2655,17 @@ async function main() {
       const requestedNumber = Number.isInteger(reminder.item_number) && reminder.item_number > 0
         ? reminder.item_number : null;
       const itemNumber = requestedNumber && !knownItemNumbers.has(requestedNumber) ? requestedNumber : null;
+      const parsedHighlight = reminder.highlight === undefined ? { ok: true, value: null } : parseHighlight(reminder.highlight);
+      if (!parsedHighlight.ok) { counts.remindersSkipped += 1; continue; }
       try {
         await db.run(`
           INSERT INTO reminders
-            (id, item_number, list_id, title, notes, due_at, has_time, completed, completed_at, in_progress_at, urgent,
+            (id, item_number, highlight, list_id, title, notes, due_at, has_time, completed, completed_at, in_progress_at, urgent,
              repeat_rule, time_model, time_zone, snoozed_until, notified_at, last_push_at, push_count,
              sort_order, manual_position, created_at, updated_at, revision)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
         `, [
-          reminder.id, itemNumber, reminder.list_id, String(reminder.title).slice(0, 500),
+          reminder.id, itemNumber, parsedHighlight.value, reminder.list_id, String(reminder.title).slice(0, 500),
           String(reminder.notes || '').slice(0, NOTES_MAX),
           isoOrNull(reminder.due_at),
           reminder.has_time ? 1 : 0, reminder.completed ? 1 : 0,
@@ -2726,10 +2734,12 @@ async function main() {
       const requestedNumber = Number.isInteger(note.item_number) && note.item_number > 0
         ? note.item_number : null;
       const itemNumber = requestedNumber && !knownItemNumbers.has(requestedNumber) ? requestedNumber : null;
+      const parsedHighlight = note.highlight === undefined ? { ok: true, value: null } : parseHighlight(note.highlight);
+      if (!parsedHighlight.ok) { counts.notesSkipped += 1; continue; }
       try {
         await db.run(
-          'INSERT INTO notes (id, item_number, folder_id, title, body, body_format, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [note.id, itemNumber, note.folder_id, String(note.title).slice(0, 500),
+          'INSERT INTO notes (id, item_number, highlight, folder_id, title, body, body_format, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [note.id, itemNumber, parsedHighlight.value, note.folder_id, String(note.title).slice(0, 500),
             String(note.body || '').slice(0, NOTE_BODY_MAX),
             note.body_format === 'html' ? 'html' : 'text',
             Number.isInteger(note.manual_position) ? note.manual_position : null,
@@ -3076,7 +3086,7 @@ async function main() {
     });
   });
 
-  const REMINDER_COLUMNS = `id, item_number, list_id, title, notes, due_at, has_time, completed,
+  const REMINDER_COLUMNS = `id, item_number, highlight, list_id, title, notes, due_at, has_time, completed,
     completed_at, in_progress_at, urgent, repeat_rule, time_model, time_zone, snoozed_until,
     notified_at, last_push_at, push_count, sort_order, manual_position, created_at, updated_at, revision`;
 
@@ -3326,14 +3336,14 @@ async function main() {
       FROM lists l ORDER BY l.tenant, l.sort_order, l.id
     `, [thirtyDayCutoff]);
     const notes = await db.all(`
-      SELECT n.id, n.item_number, n.folder_id, n.title, n.body, n.body_format, n.revision, n.manual_position, n.created_at, n.updated_at,
+      SELECT n.id, n.item_number, n.highlight, n.folder_id, n.title, n.body, n.body_format, n.revision, n.manual_position, n.created_at, n.updated_at,
              l.name AS folder_name, l.color AS folder_color
       FROM notes n JOIN lists l ON l.id = n.folder_id
       WHERE n.deleted_at IS NULL
       ORDER BY n.updated_at DESC, n.id DESC
     `);
     const docs = await db.all(`
-      SELECT a.id, a.item_number, a.folder_id, a.name, a.description, a.mime, a.size, a.stored_size, a.original_size, a.compression, a.optimization, a.revision, a.manual_position, a.created_at,
+      SELECT a.id, a.item_number, a.highlight, a.folder_id, a.name, a.description, a.mime, a.size, a.stored_size, a.original_size, a.compression, a.optimization, a.revision, a.manual_position, a.created_at,
              l.name AS folder_name, l.color AS folder_color
       FROM attachments a JOIN lists l ON l.id = a.folder_id
       WHERE a.owner_type = 'doc' AND a.deleted_at IS NULL
@@ -3441,14 +3451,14 @@ async function main() {
         [cutoffs['1m'], cutoffs['3m'], cutoffs['6m'], cutoffs['12m']]
       ) : [],
       includeNotes ? db.all(
-        `SELECT n.id, n.item_number, n.folder_id, n.title, n.body, n.body_format, n.revision, n.created_at, n.updated_at,
+        `SELECT n.id, n.item_number, n.highlight, n.folder_id, n.title, n.body, n.body_format, n.revision, n.created_at, n.updated_at,
                 l.name AS folder_name, l.color AS folder_color
          FROM notes n JOIN lists l ON l.id = n.folder_id
          WHERE n.deleted_at IS NULL
          ORDER BY n.updated_at DESC, n.id DESC`
       ) : [],
       includeDocs ? db.all(
-        `SELECT a.id, a.item_number, a.folder_id, a.name, a.mime, a.size, a.revision, a.created_at,
+        `SELECT a.id, a.item_number, a.highlight, a.folder_id, a.name, a.mime, a.size, a.revision, a.created_at,
                 l.name AS folder_name, l.color AS folder_color
          FROM attachments a JOIN lists l ON l.id = a.folder_id
          WHERE a.owner_type = 'doc' AND a.deleted_at IS NULL
@@ -3829,8 +3839,8 @@ async function main() {
 
   /* ---------------- Notes tenant ---------------- */
 
-  const NOTE_COLUMNS = 'id, item_number, folder_id, title, body, body_format, revision, manual_position, created_at, updated_at';
-  const NOTE_WRITE_FIELDS = ['title', 'body', 'body_format', 'folder_id', 'base_revision', 'base_epoch', 'idempotency_key'];
+  const NOTE_COLUMNS = 'id, item_number, highlight, folder_id, title, body, body_format, revision, manual_position, created_at, updated_at';
+  const NOTE_WRITE_FIELDS = ['title', 'body', 'body_format', 'folder_id', 'highlight', 'base_revision', 'base_epoch', 'idempotency_key'];
 
   async function loadNoteRow(id) {
     return db.get(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ? AND deleted_at IS NULL`, [id]);
@@ -3884,6 +3894,7 @@ async function main() {
     if (body.body_format !== undefined && !['text', 'html'].includes(body.body_format)) {
       return 'Invalid body_format';
     }
+    if (body.highlight !== undefined && !parseHighlight(body.highlight).ok) return 'Invalid highlight';
     if (body.folder_id !== undefined && (!Number.isInteger(body.folder_id) || body.folder_id <= 0)) {
       return 'Invalid folder_id';
     }
@@ -3978,6 +3989,9 @@ async function main() {
           const prepared = await prepareNoteBodyForApi(sourceBody, sourceFormat);
           const body = prepared.body;
           const bodyFormat = prepared.bodyFormat;
+          const parsedHighlight = req.body.highlight === undefined ? { ok: true, value: null } : parseHighlight(req.body.highlight);
+          if (!parsedHighlight.ok) return { status: 400, body: { error: 'Invalid highlight' } };
+          const highlight = parsedHighlight.value;
           const folderId = req.body.folder_id === undefined || req.body.folder_id === null
             ? await systemFolderId('notes')
             : req.body.folder_id;
@@ -3986,8 +4000,8 @@ async function main() {
           const now = new Date().toISOString();
           const manualPosition = await manualTopPosition('notes', folder.id);
           const result = await db.run(
-            'INSERT INTO notes (folder_id, title, body, body_format, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [folder.id, title, body, bodyFormat, manualPosition, now, now]
+            'INSERT INTO notes (folder_id, title, body, body_format, highlight, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [folder.id, title, body, bodyFormat, highlight, manualPosition, now, now]
           );
           const note = await loadNoteRow(result.lastID);
           if (note) await attachInlineLinks([note], req.token, 'body');
@@ -4007,6 +4021,9 @@ async function main() {
     }
     const body = prepared.body;
     const bodyFormat = prepared.bodyFormat;
+    const parsedHighlight = req.body.highlight === undefined ? { ok: true, value: null } : parseHighlight(req.body.highlight);
+    if (!parsedHighlight.ok) return res.status(400).json({ error: 'Invalid highlight' });
+    const highlight = parsedHighlight.value;
     const folderId = req.body.folder_id === undefined || req.body.folder_id === null
       ? await systemFolderId('notes')
       : parseId(req.body.folder_id);
@@ -4015,8 +4032,8 @@ async function main() {
     const now = new Date().toISOString();
     const manualPosition = await manualTopPosition('notes', folder.id);
     const result = await db.run(
-      'INSERT INTO notes (folder_id, title, body, body_format, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [folder.id, title, body, bodyFormat, manualPosition, now, now]
+      'INSERT INTO notes (folder_id, title, body, body_format, highlight, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [folder.id, title, body, bodyFormat, highlight, manualPosition, now, now]
     );
     res.status(201).json({ id: result.lastID });
   });
@@ -4076,6 +4093,10 @@ async function main() {
               "UPDATE attachments SET folder_id = ? WHERE owner_type = 'note' AND owner_id = ?",
               [folder.id, id]
             );
+          }
+          if (req.body.highlight !== undefined) {
+            fields.push('highlight = ?');
+            params.push(parseHighlight(req.body.highlight).value);
           }
           if (!fields.length) return { status: 400, body: { error: 'Nothing to update' } };
           fields.push('updated_at = ?');
@@ -4137,6 +4158,12 @@ async function main() {
         "UPDATE attachments SET folder_id = ? WHERE owner_type = 'note' AND owner_id = ?",
         [folder.id, id]
       );
+    }
+    if (req.body.highlight !== undefined) {
+      const parsedHighlight = parseHighlight(req.body.highlight);
+      if (!parsedHighlight.ok) return res.status(400).json({ error: 'Invalid highlight' });
+      fields.push('highlight = ?');
+      params.push(parsedHighlight.value);
     }
     if (!fields.length) return res.status(400).json({ error: 'Nothing to update' });
     fields.push('updated_at = ?');
@@ -4445,7 +4472,7 @@ async function main() {
     }
     const where = conditions.join(' AND ');
     const rows = await db.all(
-      `SELECT a.id, a.item_number, a.folder_id, a.name, a.description, a.mime, a.size, a.stored_size, a.original_size, a.compression, a.optimization, a.revision, a.manual_position, a.created_at
+      `SELECT a.id, a.item_number, a.highlight, a.folder_id, a.name, a.description, a.mime, a.size, a.stored_size, a.original_size, a.compression, a.optimization, a.revision, a.manual_position, a.created_at
        FROM attachments a WHERE ${where}
        ORDER BY a.created_at DESC, a.id DESC${limit ? ' LIMIT ?' : ''}`,
       limit ? [...params, limit + 1] : params
@@ -4471,7 +4498,7 @@ async function main() {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invalid file' });
     const doc = await db.get(
-      `SELECT id, item_number, folder_id, name, description, mime, size, stored_size, original_size, compression, optimization, revision, manual_position, created_at
+      `SELECT id, item_number, highlight, folder_id, name, description, mime, size, stored_size, original_size, compression, optimization, revision, manual_position, created_at
        FROM attachments WHERE id = ? AND owner_type = 'doc' AND deleted_at IS NULL`, [id]
     );
     if (!doc) return res.status(404).json({ error: 'File not found' });
@@ -4672,18 +4699,25 @@ async function main() {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invalid file' });
     const file = await db.get(
-      "SELECT id, folder_id, name, description, stored_name, revision FROM attachments WHERE id = ? AND owner_type = 'doc'", [id]
+      "SELECT id, folder_id, name, description, highlight, stored_name, revision FROM attachments WHERE id = ? AND owner_type = 'doc'", [id]
     );
     if (!file) return res.status(404).json({ error: 'File not found' });
 
     const hasName = req.body.name !== undefined;
     const hasFolder = req.body.folder_id !== undefined;
     const hasDescription = req.body.description !== undefined;
-    if (!hasName && !hasFolder && !hasDescription) return res.status(400).json({ error: 'Nothing to update' });
+    const hasHighlight = req.body.highlight !== undefined;
+    if (!hasName && !hasFolder && !hasDescription && !hasHighlight) return res.status(400).json({ error: 'Nothing to update' });
 
     let nextName = file.name;
     let nextMime = null;
     let nextDescription = file.description || '';
+    let nextHighlight = file.highlight || null;
+    if (hasHighlight) {
+      const parsedHighlight = parseHighlight(req.body.highlight);
+      if (!parsedHighlight.ok) return res.status(400).json({ error: 'Invalid highlight' });
+      nextHighlight = parsedHighlight.value;
+    }
     if (hasDescription) {
       if (typeof req.body.description !== 'string') return res.status(400).json({ error: 'Description must be text' });
       nextDescription = req.body.description.trim();
@@ -4726,7 +4760,7 @@ async function main() {
     }
 
     if (req.token) {
-      const allowed = ['name', 'description', 'folder_id', 'base_revision', 'base_epoch', 'idempotency_key'];
+      const allowed = ['name', 'description', 'folder_id', 'highlight', 'base_revision', 'base_epoch', 'idempotency_key'];
       for (const key of Object.keys(req.body || {})) {
         if (!allowed.includes(key)) return res.status(400).json({ error: `Unknown field: ${key}` });
       }
@@ -4768,16 +4802,18 @@ async function main() {
             params.push(nextMime);
           }
           if (hasDescription) { fields.push('description = ?'); params.push(nextDescription); }
+          if (hasHighlight) { fields.push('highlight = ?'); params.push(nextHighlight); }
           fields.push('revision = revision + 1');
           params.push(id);
           await db.run(`UPDATE attachments SET ${fields.join(', ')} WHERE id = ?`, params);
-          const updated = { id, name: nextName, folder_id: nextFolder, description: nextDescription };
+          const updated = { id, name: nextName, folder_id: nextFolder, description: nextDescription, highlight: nextHighlight };
           await attachInlineLinks([updated], req.token, 'description');
           return { status: 200, body: {
             ok: true,
             name: nextName,
             folder_id: nextFolder,
             description: nextDescription,
+            highlight: nextHighlight,
             links: updated.links,
           } };
         },
@@ -4801,16 +4837,18 @@ async function main() {
       params.push(nextMime);
     }
     if (hasDescription) { fields.push('description = ?'); params.push(nextDescription); }
+    if (hasHighlight) { fields.push('highlight = ?'); params.push(nextHighlight); }
     fields.push('revision = revision + 1');
     params.push(id);
     await db.run(`UPDATE attachments SET ${fields.join(', ')} WHERE id = ?`, params);
-    const updated = { id, name: nextName, folder_id: nextFolder, description: nextDescription };
+    const updated = { id, name: nextName, folder_id: nextFolder, description: nextDescription, highlight: nextHighlight };
     await attachInlineLinks([updated], null, 'description');
     res.json({
       ok: true,
       name: nextName,
       folder_id: nextFolder,
       description: nextDescription,
+      highlight: nextHighlight,
       links: updated.links,
     });
   });
@@ -5087,11 +5125,13 @@ async function main() {
   // default instead of hardcoding 'fixed'. Throws {status, message}.
   const CREATE_FIELDS = ['title', 'notes', 'list_id', 'list', 'due_at', 'has_time',
     'urgent', 'repeat_rule', 'repeat', 'time_model', 'time_zone', 'device_zone',
-    'idempotency_key', 'completed', 'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids'];
+    'idempotency_key', 'completed', 'highlight', 'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids'];
   function failWith(status, message) {
     throw Object.assign(new Error(message), { status });
   }
   async function prepareReminderCreate(body, { strict, parity, isToken }) {
+    const parsedHighlight = body.highlight === undefined ? { ok: true, value: null } : parseHighlight(body.highlight);
+    if (!parsedHighlight.ok) failWith(400, 'Invalid highlight');
     if (strict) {
       for (const key of Object.keys(body || {})) {
         if (!CREATE_FIELDS.includes(key)) failWith(400, `Unknown field: ${key}`);
@@ -5185,7 +5225,7 @@ async function main() {
           effectiveZoneFor({ time_model: timeModel, time_zone: timeZone }, settings), new Date().toISOString());
       }
     }
-    return { title, listId, dueAt, dueAtRaw, hasTime, urgent, completed, rule, timeModel, timeZone };
+    return { title, listId, dueAt, dueAtRaw, hasTime, urgent, completed, rule, timeModel, timeZone, highlight: parsedHighlight.value };
   }
 
   async function insertReminderRow(prep, body, now) {
@@ -5198,12 +5238,13 @@ async function main() {
     const result = await db.run(`
       INSERT INTO reminders
         (list_id, title, notes, due_at, has_time, completed, completed_at, urgent,
-         repeat_rule, time_model, time_zone, notified_at, last_push_at, push_count,
+         repeat_rule, time_model, time_zone, highlight, notified_at, last_push_at, push_count,
          sort_order, manual_position, created_at, updated_at, revision)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, 1)
     `, [prep.listId, prep.title, text(body.notes, NOTES_MAX), prep.dueAt, prep.hasTime,
       prep.completed, prep.completed ? now : null,
-      prep.urgent, recurrence.encodeRepeatRule(prep.rule), prep.timeModel, prep.timeZone, notifiedAt,
+      prep.urgent, recurrence.encodeRepeatRule(prep.rule), prep.timeModel, prep.timeZone,
+      prep.highlight, notifiedAt,
       max.s + 1, manualPosition, now, now]);
     return result.lastID;
   }
@@ -5274,7 +5315,7 @@ async function main() {
   // Strict validation for token callers: unknown fields and wrong types are
   // rejected naming the field. Session behavior (coercion) is untouched.
   const PATCH_FIELDS = ['title', 'notes', 'list_id', 'due_at', 'has_time', 'urgent', 'in_progress',
-    'repeat_rule', 'repeat', 'time_model', 'time_zone', 'completed', 'snoozed_until',
+    'repeat_rule', 'repeat', 'time_model', 'time_zone', 'completed', 'snoozed_until', 'highlight',
     'scope', 'occurrence_at', 'base_revision', 'base_epoch',
     'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids'];
   function requireBase(body) {
@@ -5303,6 +5344,7 @@ async function main() {
     mustBe('time_zone', (v) => v === null || typeof v === 'string');
     mustBe('completed', (v) => typeof v === 'boolean');
     mustBe('snoozed_until', (v) => v === null || typeof v === 'string');
+    mustBe('highlight', (v) => parseHighlight(v).ok);
     mustBe('scope', (v) => typeof v === 'string');
     mustBe('occurrence_at', (v) => typeof v === 'string');
     for (const field of ['linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids']) {
@@ -5502,6 +5544,10 @@ async function main() {
         if (body.in_progress !== undefined && body.completed === undefined && !current.completed) {
           fields.push('in_progress_at = ?');
           params.push(body.in_progress ? (current.in_progress_at || new Date().toISOString()) : null);
+        }
+        if (body.highlight !== undefined) {
+          fields.push('highlight = ?');
+          params.push(parseHighlight(body.highlight).value);
         }
         if (body.repeat_rule !== undefined || body.repeat !== undefined) {
           let rule;
@@ -5733,6 +5779,13 @@ async function main() {
     if (req.body.in_progress !== undefined && req.body.completed === undefined && !current.completed) {
       fields.push('in_progress_at = ?');
       params.push(req.body.in_progress ? (current.in_progress_at || new Date().toISOString()) : null);
+    }
+
+    if (req.body.highlight !== undefined) {
+      const parsedHighlight = parseHighlight(req.body.highlight);
+      if (!parsedHighlight.ok) return res.status(400).json({ error: 'Invalid highlight' });
+      fields.push('highlight = ?');
+      params.push(parsedHighlight.value);
     }
 
     if (req.body.repeat_rule !== undefined || req.body.repeat !== undefined) {
