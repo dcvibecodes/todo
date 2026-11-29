@@ -555,6 +555,16 @@ body.gate-open {
   .row-highlight::after { inset: -5px; }
   .doc-download::after { inset: -5px; }
   .row-delete::after { inset: -5px; }
+  .card-actions .row-copy::after,
+  .card-actions .row-edit::after,
+  .card-actions .row-highlight::after,
+  .card-actions .row-delete::after { inset: -7px; }
+  .card-actions .item-move-control::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    pointer-events: auto;
+  }
   .list-grip::after { inset: -11px; }
   .new-list-btn::after { inset: -11px; }
   .swatch::after { inset: -5px; }
@@ -1649,16 +1659,32 @@ body.flipping .reminder-group { overflow: visible; }
 }
 .sort-menu-item.sort-subitem { padding-left: 26px; }
 
+.swipe-content.card-with-actions {
+  --action-row-pad: 6px;
+  padding-bottom: var(--action-row-pad);
+}
 .card-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 10px;
-  padding-top: var(--card-pad, 14px);
-  border-top: 1px solid var(--line-soft);
+  gap: 0;
+  margin-top: 0;
+  padding-top: var(--action-row-pad, 6px);
 }
+.card-actions .row-copy,
+.card-actions .row-edit,
+.card-actions .row-highlight,
+.card-actions .row-delete,
+.card-actions .item-move-control {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}
+.card-actions .item-move-control { position: relative; }
+/* The folder glyph is wide and short; a slightly larger box keeps its ink height
+   visually level with the 15px copy/edit/highlight/delete glyphs. */
+.card-actions .item-move-control .ic { width: 17px; height: 17px; }
 .card-actions.delete-confirming > :not(.row-delete) { display: none; }
 .card-actions.delete-confirming .row-delete.confirming {
   width: auto;
@@ -3633,7 +3659,6 @@ body.sheet-open .sidebar {
 [data-density="compact"] .list-row { min-height: 0; padding: 6px 8px; }
 [data-density="compact"] .swipe-content { min-height: 0; --card-pad: 8px; padding: var(--card-pad) 12px; }
 [data-density="compact"] .row-main { gap: 10px; }
-[data-density="compact"] .card-actions { margin-top: 7px; }
 [data-density="compact"] .reminder-due { font-size: 0.7rem; }
 [data-density="compact"] .reminder-meta { font-size: 0.7rem; gap: 8px; }
 [data-density="compact"] .reminder-notes { font-size: 0.75rem; }
@@ -5675,6 +5700,7 @@ body.selection-mode .reminder .check { display: none; }
 body.selection-mode .card-actions,
 body.selection-mode .row-actions,
 body.selection-mode .doc-download { display: none; }
+body.selection-mode .swipe-content.card-with-actions { padding-bottom: var(--card-pad); }
 body.selection-mode .swipe-content { cursor: pointer; }
 body.selection-mode .reminder:hover .swipe-content { background: var(--surface); }
 body.selection-mode .reminder.is-selected .swipe-content {

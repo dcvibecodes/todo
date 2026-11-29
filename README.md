@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.2
+
+- **Thin card action strip** - The divider above the Copy/Edit/Move/Highlight/Delete row is gone. Buttons are 30px with no gap between them, and the row uses the same 6px padding above and below, so it reads as one compact strip instead of a second content block.
+- **Move icon size matched** - The folder glyph's 16px box now renders at 17px so its shorter folder shape reads at the same visual height as the 15px Copy/Edit/Highlight/Delete icons.
+- Service worker cache bumped to `workspace-v5.19.2`.
+
 ## What's New in v5.19.1
 
 - **Red replaces pink in the highlight palette** - The six highlight choices are now red, orange, green, yellow, blue and purple. Existing pink highlights map to red; retired gray values map to blue. Red, orange and green are the required warm/cool set; yellow, blue and purple complete the palette.

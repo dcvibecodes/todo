@@ -6036,7 +6036,7 @@ function swipeRow({ class: extraClass, color, data, content, icon, actions, onCl
     style: { '--c': color },
     ...data,
     onclick: onClick,
-  }, [el('div', { class: 'swipe-content' }, inside)]);
+  }, [el('div', { class: 'swipe-content' + (actions ? ' card-with-actions' : '') }, inside)]);
 }
 
 function docFormatInfo(name) {
@@ -7673,7 +7673,7 @@ function reminderRow(reminder, options = {}) {
   const actionRow = cardActionBar([copy, edit, move, highlight, remove]);
 
   const rowMain = el('div', { class: 'row-main' }, [check, body]);
-  const content = el('div', { class: 'swipe-content' }, dayPreview ? [rowMain] : [rowMain, actionRow]);
+  const content = el('div', { class: 'swipe-content' + (dayPreview ? '' : ' card-with-actions') }, dayPreview ? [rowMain] : [rowMain, actionRow]);
 
   // A title-only row (no meta, notes, or links) has a body shorter than the
   // row's min-height, so top-aligning the check would float it above centre.
