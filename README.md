@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.5
+
+- **Higher expanded-card text size** - The expanded-card text-size slider now goes up to 14.4 pt (19.2 px), two pixels above the old maximum, while the minimum stays at 10.25 pt. Expanded note bodies and titles clamp at the higher values, so the top of the slider now genuinely enlarges the text. The default stays 11.575 pt, which means the centre mark is now a little larger than the default.
+- Service worker cache bumped to `workspace-v5.19.5`.
+
 ## What's New in v5.19.4
 
 - **Code Copy button is icon-only** - The Copy control on note code blocks now has no background or border by default. Its pill background appears only on hover or keyboard focus. Touch still shows the plain icon, and the 2-second checkmark confirmation is unchanged.
