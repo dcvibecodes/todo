@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.4
+
+- **Code Copy button is icon-only** - The Copy control on note code blocks now has no background or border by default. Its pill background appears only on hover or keyboard focus. Touch still shows the plain icon, and the 2-second checkmark confirmation is unchanged.
+- Service worker cache bumped to `workspace-v5.19.4`.
+
 ## What's New in v5.19.3
 
 - **Copy buttons on code blocks** - In an expanded note, every `<pre>` code block gets a small icon-only Copy button in its top-right corner. It copies only that block's exact raw text, switches to a checkmark for about two seconds, and then returns to the copy icon. The button appears on desktop hover or keyboard focus and is always visible on touch. Block quotes and other elements are unchanged.
