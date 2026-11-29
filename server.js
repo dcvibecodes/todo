@@ -29,7 +29,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const SESSION_SECRET_KEY = 'session_secret';
 const DEFAULT_LIST_COLOR = 'blue';
 const LIST_COLORS = new Set(['red', 'rose', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'slate', 'gray']);
-const HIGHLIGHTS = new Set(['yellow', 'green', 'blue', 'pink', 'purple', 'gray']);
+const HIGHLIGHTS = new Set(['red', 'orange', 'green', 'yellow', 'blue', 'purple']);
 function parseHighlight(value) {
   if (value === null || value === '') return { ok: true, value: null };
   const valueString = String(value);

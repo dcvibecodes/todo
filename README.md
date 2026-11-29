@@ -2,6 +2,14 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.1
+
+- **Red replaces pink in the highlight palette** - The six highlight choices are now red, orange, green, yellow, blue and purple. Existing pink highlights map to red; retired gray values map to blue. Red, orange and green are the required warm/cool set; yellow, blue and purple complete the palette.
+- **Highlight applies immediately** - Choosing a swatch paints the card instantly, without waiting for the PATCH response. If the server rejects the change, the previous highlight is restored and an error is shown.
+- **Phone Delete moves into the action row** - Swipe-to-delete is removed. Every phone card now shows Copy, Edit, Move, Highlight and Delete in the same action row as desktop, keeping the existing two-click inline Confirm? pattern.
+- **Even action-row spacing** - The gap between the divider and the action buttons now matches the gap below the buttons to the card edge on desktop, phone and Compact density.
+- Service worker cache bumped to `workspace-v5.19.1`.
+
 ## What's New in v5.19.0
 
 - **Dedicated card action row** - Every Reminder, Note and Doc card now has an always-visible action row below its content, separated by a thin divider. Desktop order is Copy, Edit, Move to folder, Highlight, Delete; phone order is Copy, Edit, Move, Highlight, with swipe-left Delete unchanged. The Move control is now available on phones too. All buttons keep the existing SVG icon set and low-contrast styling; the highlighter icon is new.

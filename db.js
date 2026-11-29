@@ -403,6 +403,15 @@ async function init() {
   await addHighlightColumn('reminders');
   await addHighlightColumn('notes');
   await addHighlightColumn('attachments');
+  // v5.19.1 palette: red/orange/green/yellow/blue/purple. Keep older saved
+  // values usable by mapping the retired pink/gray choices and clearing
+  // anything else that is no longer in the allowed set.
+  for (const table of ['reminders', 'notes', 'attachments']) {
+    await run(`UPDATE ${table} SET highlight = 'red' WHERE highlight = 'pink'`);
+    await run(`UPDATE ${table} SET highlight = 'blue' WHERE highlight = 'gray'`);
+    await run(`UPDATE ${table} SET highlight = NULL WHERE highlight IS NOT NULL
+      AND highlight NOT IN ('red', 'orange', 'green', 'yellow', 'blue', 'purple')`);
+  }
   for (const row of await all('SELECT id FROM reminders WHERE item_number IS NULL ORDER BY id')) {
     await run('UPDATE reminders SET item_number = ? WHERE id = ?', [row.id, row.id]);
   }

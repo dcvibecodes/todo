@@ -147,11 +147,19 @@ test('null clears a highlight and invalid colors are rejected', async () => {
   await json(`/api/reminders/${reminderId}`, { method: 'PATCH', csrf: true, body: { highlight: null } });
   assert.equal((await json('/api/state')).reminders.find((item) => item.id === reminderId).highlight, null);
   for (const [pathname, body] of [
-    [`/api/reminders/${reminderId}`, { highlight: 'red' }],
-    [`/api/notes/${noteId}`, { highlight: 'orange' }],
+    [`/api/reminders/${reminderId}`, { highlight: 'pink' }],
+    [`/api/notes/${noteId}`, { highlight: 'gray' }],
     [`/api/docs/${docId}`, { highlight: 'teal' }],
   ]) {
     const response = await request(pathname, { method: 'PATCH', csrf: true, body });
     assert.equal(response.status, 400);
   }
+});
+
+test('the six palette colors are accepted', async () => {
+  for (const color of ['red', 'orange', 'green', 'yellow', 'blue', 'purple']) {
+    await json(`/api/reminders/${reminderId}`, { method: 'PATCH', csrf: true, body: { highlight: color } });
+    assert.equal((await json('/api/state')).reminders.find((item) => item.id === reminderId).highlight, color);
+  }
+  await json(`/api/reminders/${reminderId}`, { method: 'PATCH', csrf: true, body: { highlight: null } });
 });

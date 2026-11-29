@@ -5393,9 +5393,9 @@ function itemMoveControl(item) {
   return control;
 }
 
-const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'purple', 'gray'];
+const HIGHLIGHT_COLORS = ['red', 'orange', 'green', 'yellow', 'blue', 'purple'];
 const HIGHLIGHT_LABELS = {
-  yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple', gray: 'Gray',
+  red: 'Red', orange: 'Orange', green: 'Green', yellow: 'Yellow', blue: 'Blue', purple: 'Purple',
 };
 
 let highlightPicker = null;
@@ -5521,10 +5521,14 @@ function applyItemHighlight(type, id, color) {
 async function setItemHighlight(type, item, color) {
   const pathname = type === 'reminder' ? '/api/reminders/' + item.id
     : type === 'note' ? '/api/notes/' + item.id : '/api/docs/' + item.id;
+  const previous = item.highlight == null ? null : item.highlight;
+  // Paint immediately; the PATCH confirms in the background and only reverts
+  // if the server rejects the change.
+  applyItemHighlight(type, item.id, color);
   try {
     await api(pathname, { method: 'PATCH', body: { highlight: color } });
-    applyItemHighlight(type, item.id, color);
   } catch (err) {
+    applyItemHighlight(type, item.id, previous);
     toast(err.message || 'Could not update highlight');
   }
 }
@@ -6022,19 +6026,7 @@ function attachManualOrderControls(row, kind, id, label) {
   requestAnimationFrame(() => updateManualMoveButtons(row));
 }
 
-function swipeRow({ class: extraClass, color, data, label, onDelete, content, icon, actions, onClick }) {
-  const background = el('div', { class: 'swipe-bg', 'aria-hidden': 'true' }, [
-    el('button', {
-      type: 'button',
-      class: 'swipe-act del',
-      tabindex: '-1',
-      'aria-label': `Delete ${label}`,
-      onclick: (event) => { event.stopPropagation(); onDelete(event.currentTarget); },
-    }, [
-      el('span', { class: 'del-label', text: 'Delete' }),
-      el('span', { html: ICON('x', 'ic') }),
-    ]),
-  ]);
+function swipeRow({ class: extraClass, color, data, content, icon, actions, onClick }) {
   const leading = icon ? [el('span', { class: 'doc-icon', html: ICON(icon, 'ic') })] : [];
   const rowMain = el('div', { class: 'row-main' }, [...leading, ...content]);
   const inside = [rowMain];
@@ -6044,7 +6036,7 @@ function swipeRow({ class: extraClass, color, data, label, onDelete, content, ic
     style: { '--c': color },
     ...data,
     onclick: onClick,
-  }, [background, el('div', { class: 'swipe-content' }, inside)]);
+  }, [el('div', { class: 'swipe-content' }, inside)]);
 }
 
 function docFormatInfo(name) {
@@ -7680,23 +7672,8 @@ function reminderRow(reminder, options = {}) {
   const highlight = highlightButton('reminder', reminder, reminder.title);
   const actionRow = cardActionBar([copy, edit, move, highlight, remove]);
 
-  const deleteAction = el('button', {
-    type: 'button',
-    class: 'swipe-act del',
-    tabindex: '-1',
-    'aria-label': `Delete ${reminder.title}`,
-    onclick: (event) => {
-      event.stopPropagation();
-      handleSwipeDelete(reminder, event.currentTarget);
-    },
-  }, [
-    el('span', { class: 'del-label', text: 'Delete' }),
-    el('span', { html: ICON('x', 'ic') }),
-  ]);
-
   const rowMain = el('div', { class: 'row-main' }, [check, body]);
   const content = el('div', { class: 'swipe-content' }, dayPreview ? [rowMain] : [rowMain, actionRow]);
-  const background = el('div', { class: 'swipe-bg', 'aria-hidden': 'true' }, [deleteAction]);
 
   // A title-only row (no meta, notes, or links) has a body shorter than the
   // row's min-height, so top-aligning the check would float it above centre.
@@ -7747,7 +7724,7 @@ function reminderRow(reminder, options = {}) {
       if (!note) return;
       toggleNoteForRow(row, note);
     },
-  }, dayPreview ? [content] : [background, content]);
+  }, [content]);
   if (!dayPreview) {
     row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
     attachManualOrderControls(row, 'reminder', reminder.id, reminder.title);
@@ -10381,31 +10358,11 @@ function releaseSwipePointer(current) {
 
 $('#content').addEventListener('pointerdown', (event) => {
   if (state.selection.active) return;
-  // Swipe-to-reveal is a touch gesture. On the web, the × is the delete path.
+  // Swipe-to-delete was retired in v5.19.1; Delete now lives in the action row
+  // on every device. Mouse drags still suppress the click that follows a drag.
   if (event.pointerType === 'mouse') {
     mouseDrag = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
-    return;
   }
-  if (event.button !== undefined && event.button !== 0) return;
-  // Starting a gesture elsewhere closes any parked row.
-  $$('.reminder.swipe-open').forEach((node) => {
-    if (!node.contains(event.target)) resetSwipe(node);
-  });
-  const row = event.target.closest('.reminder');
-  if (!row || row.dataset.dayPreview || event.target.closest('a, button, input, textarea, select, .attachment-thumbs')) {
-    swipe = null;
-    return;
-  }
-  swipe = {
-    kind: row.dataset.noteId ? 'note' : row.dataset.docId ? 'doc' : 'reminder',
-    id: Number(row.dataset.noteId || row.dataset.docId || row.dataset.reminderId),
-    row,
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    active: false,
-    fromOpen: row.classList.contains('swipe-open'),
-  };
 });
 
 $('#content').addEventListener('pointermove', (event) => {

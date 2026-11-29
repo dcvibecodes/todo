@@ -1518,7 +1518,8 @@ body.flipping .reminder-group { overflow: visible; }
   align-items: stretch;
   gap: 0;
   min-height: 64px;
-  padding: 14px;
+  --card-pad: 14px;
+  padding: var(--card-pad);
   background: var(--surface);
   transition: transform 0.18s ease;
   will-change: transform;
@@ -1655,7 +1656,7 @@ body.flipping .reminder-group { overflow: visible; }
   flex-wrap: wrap;
   gap: 2px;
   margin-top: 10px;
-  padding-top: 8px;
+  padding-top: var(--card-pad, 14px);
   border-top: 1px solid var(--line-soft);
 }
 .card-actions.delete-confirming > :not(.row-delete) { display: none; }
@@ -1691,12 +1692,12 @@ body.flipping .reminder-group { overflow: visible; }
 
 
 /* Highlight: subtle card wash plus a thin left accent, shared by all tenants. */
-.reminder.highlight-yellow { --hl-swatch: #d7b64a; }
+.reminder.highlight-red { --hl-swatch: #d05c5c; }
+.reminder.highlight-orange { --hl-swatch: #d99a4e; }
 .reminder.highlight-green { --hl-swatch: #6baa79; }
+.reminder.highlight-yellow { --hl-swatch: #d7b64a; }
 .reminder.highlight-blue { --hl-swatch: #5f93cf; }
-.reminder.highlight-pink { --hl-swatch: #d47c9f; }
 .reminder.highlight-purple { --hl-swatch: #9b82cf; }
-.reminder.highlight-gray { --hl-swatch: #9a948c; }
 .reminder[class*="highlight-"] {
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--hl-swatch) 68%, var(--text));
 }
@@ -1747,12 +1748,12 @@ body.flipping .reminder-group { overflow: visible; }
   background: transparent;
   border: 1.5px dashed var(--text-3);
 }
-.hl-yellow { --hl-swatch: #d7b64a; }
+.hl-red { --hl-swatch: #d05c5c; }
+.hl-orange { --hl-swatch: #d99a4e; }
 .hl-green { --hl-swatch: #6baa79; }
+.hl-yellow { --hl-swatch: #d7b64a; }
 .hl-blue { --hl-swatch: #5f93cf; }
-.hl-pink { --hl-swatch: #d47c9f; }
 .hl-purple { --hl-swatch: #9b82cf; }
-.hl-gray { --hl-swatch: #9a948c; }
 @media (pointer: coarse) {
   .highlight-swatch { width: 30px; height: 30px; }
 }
@@ -1945,12 +1946,6 @@ html.deleting-row #content { overflow-anchor: none; }
   opacity: 0;
 }
 
-@media (hover: none) {
-  .row-delete { display: none; }
-}
-@media (max-width: 899px) {
-  .card-actions .row-delete { display: none; }
-}
 
 .reminder.done .check {
   background: var(--c);
@@ -3636,9 +3631,9 @@ body.sheet-open .sidebar {
 /* ---------- Compact density (opt-in) ---------- */
 
 [data-density="compact"] .list-row { min-height: 0; padding: 6px 8px; }
-[data-density="compact"] .swipe-content { min-height: 0; padding: 8px 12px; }
+[data-density="compact"] .swipe-content { min-height: 0; --card-pad: 8px; padding: var(--card-pad) 12px; }
 [data-density="compact"] .row-main { gap: 10px; }
-[data-density="compact"] .card-actions { margin-top: 7px; padding-top: 6px; }
+[data-density="compact"] .card-actions { margin-top: 7px; }
 [data-density="compact"] .reminder-due { font-size: 0.7rem; }
 [data-density="compact"] .reminder-meta { font-size: 0.7rem; gap: 8px; }
 [data-density="compact"] .reminder-notes { font-size: 0.75rem; }
@@ -3849,7 +3844,7 @@ body.sheet-open .sidebar {
     height: auto;
     max-height: 94dvh;
   }
-  .swipe-content { padding: 12px 14px; }
+  .swipe-content { --card-pad: 12px; padding: var(--card-pad) 14px; }
   .reminder-meta { font-size: 0.75rem; }
 
   .sheet { align-items: flex-end; padding: 0; }
@@ -4462,7 +4457,7 @@ body.sheet-open .sidebar {
   .sheet-body::-webkit-scrollbar, .editor-body::-webkit-scrollbar,
   .day-card-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .tenant-btn { min-height: 40px; }
-  .swipe-content { padding: 13px 12px; }
+  .swipe-content { --card-pad: 13px; padding: var(--card-pad) 12px; }
 }
 
 /* ---------- Full-screen Notes editor ---------- */
