@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.10
+
+- **Tab stays inside sheets** - The editor, Note, and Docs sheets now include contenteditable fields in the focus trap. Tabbing wraps at the real first and last controls, and if focus somehow lands on the screen behind, it is pulled straight back into the open sheet. Shift+Tab follows the same rule.
+- Service worker cache bumped to `workspace-v5.19.10`.
+
 ## What's New in v5.19.9
 
 - **Every note body expands** - Reminder notes and Note bodies now expand on click even when the text already fits in the preview. The preview always stays plain and small with no clickable links; clicking switches to the larger linked text and clicking again collapses it. This removes the old shortcut that made short notes look pre-expanded.

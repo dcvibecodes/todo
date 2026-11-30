@@ -10445,30 +10445,47 @@ function closeTopSheet() {
   return true;
 }
 
+function topOpenSheet() {
+  const open = $$('.sheet').filter((sheet) => !sheet.hidden);
+  return open.length ? open[open.length - 1] : null;
+}
+
 function focusableIn(sheet) {
-  return $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', sheet)
+  return $$('button, [href], input, select, textarea, [contenteditable="true"], [tabindex]:not([tabindex="-1"])', sheet)
     .filter((node) => !node.disabled && node.offsetParent !== null);
 }
 
 // Keep Tab inside the topmost sheet (WCAG 2.2 AA): focus wraps instead of
-// escaping to the page behind.
+// escaping to the page behind, and any focus that already escaped is pulled
+// back. Contenteditable bodies are included so the trap sees the real order.
 function trapSheetTab(event) {
-  const open = $$('.sheet').filter((sheet) => !sheet.hidden);
-  if (!open.length) return;
-  const sheet = open[open.length - 1];
-  if (!sheet.contains(event.target)) return;
+  const sheet = topOpenSheet();
+  if (!sheet) return;
   const focusable = focusableIn(sheet);
   if (!focusable.length) return;
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
-  if (event.shiftKey && event.target === first) {
+  const active = document.activeElement;
+  if (!sheet.contains(event.target) || !sheet.contains(active)) {
     event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && event.target === last) {
+    (event.shiftKey ? last : first).focus({ preventScroll: true });
+    return;
+  }
+  if (event.shiftKey && active === first) {
     event.preventDefault();
-    first.focus();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus({ preventScroll: true });
   }
 }
+
+document.addEventListener('focusin', (event) => {
+  const sheet = topOpenSheet();
+  if (!sheet || sheet.contains(event.target)) return;
+  const focusable = focusableIn(sheet);
+  if (focusable.length) focusable[0].focus({ preventScroll: true });
+});
 
 // Interactive swipe: the card follows the pointer and reveals Delete beneath
 // it. Completion lives on the checkbox, so there is no Done swipe action.
