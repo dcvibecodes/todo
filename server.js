@@ -12,6 +12,8 @@ const compression = require('compression');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const dns = require('node:dns').promises;
+const net = require('node:net');
 
 const db = require('./db');
 const auth = require('./auth');
@@ -1668,6 +1670,184 @@ async function resolveList(ref) {
     throw err;
   }
   return rows[0] || null;
+}
+
+const LINK_TITLE_TTL = 24 * 60 * 60 * 1000;
+const LINK_TITLE_MAX_ENTRIES = 500;
+const linkTitleCache = new Map();
+const linkTitlePending = new Map();
+
+function isPrivateAddress(address) {
+  const ip = String(address || '').toLowerCase();
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127
+      || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (net.isIPv6(ip)) {
+    if (ip.startsWith('::ffff:')) return isPrivateAddress(ip.slice(7));
+    return ip === '::' || ip === '::1'
+      || ip.startsWith('fc') || ip.startsWith('fd')
+      || /^fe[89ab]/.test(ip);
+  }
+  return true;
+}
+
+async function assertPublicUrl(url) {
+  const host = url.hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Private host');
+  }
+  if (net.isIP(host)) {
+    if (isPrivateAddress(host)) throw new Error('Private host');
+    return;
+  }
+  const addresses = await dns.lookup(host, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some((entry) => isPrivateAddress(entry.address))) {
+    throw new Error('Private host');
+  }
+}
+
+async function readLimited(response, maxBytes) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      break;
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function decodeLinkEntities(value) {
+  return String(value || '').replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (match, code) => {
+    if (code[0] === '#') {
+      const numeric = code[1].toLowerCase() === 'x'
+        ? Number.parseInt(code.slice(2), 16)
+        : Number.parseInt(code.slice(1), 10);
+      try { return String.fromCodePoint(numeric); } catch { return match; }
+    }
+    const named = {
+      amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+    };
+    return named[code.toLowerCase()] || match;
+  });
+}
+
+function cleanLinkTitle(value) {
+  return decodeLinkEntities(value)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
+function extractLinkTitle(html) {
+  const source = String(html || '');
+  const metaPatterns = [
+    /<meta[^>]+(?:property|name)=["'](?:og:title|twitter:title)["'][^>]*content=["']([^"']+)["'][^>]*>/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:title|twitter:title)["'][^>]*>/i,
+  ];
+  for (const pattern of metaPatterns) {
+    const match = pattern.exec(source);
+    if (match) {
+      const title = cleanLinkTitle(match[1]);
+      if (title) return title;
+    }
+  }
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(source);
+  return titleMatch ? cleanLinkTitle(titleMatch[1]) : '';
+}
+
+function youtubeVideoId(value) {
+  try {
+    const url = new URL(value);
+    if (url.hostname === 'youtu.be') return url.pathname.split('/').filter(Boolean)[0] || null;
+    if (/(^|\.)youtube\.com$/i.test(url.hostname)) {
+      if (url.pathname === '/watch') return url.searchParams.get('v');
+      if (url.pathname.startsWith('/shorts/')) return url.pathname.split('/')[2] || null;
+    }
+  } catch { /* not a URL */ }
+  return null;
+}
+
+async function fetchYouTubeTitle(value) {
+  try {
+    const response = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(value)}&format=json`,
+      { signal: AbortSignal.timeout(5000), headers: { accept: 'application/json' } }
+    );
+    if (!response.ok) return '';
+    const data = await response.json();
+    return typeof data.title === 'string' ? cleanLinkTitle(data.title) : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchLinkTitle(value) {
+  let current;
+  try { current = new URL(value); } catch { return ''; }
+  if (!/^https?:$/.test(current.protocol)) return '';
+  const youtube = youtubeVideoId(current.href);
+  if (youtube) {
+    const videoTitle = await fetchYouTubeTitle(current.href);
+    if (videoTitle) return videoTitle;
+  }
+  try {
+    for (let redirects = 0; redirects < 4; redirects += 1) {
+      await assertPublicUrl(current);
+      const response = await fetch(current, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(6000),
+        headers: {
+          accept: 'text/html,application/xhtml+xml',
+          'user-agent': 'WorkspaceLinkTitle/1.0',
+        },
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('location');
+        if (!location) return '';
+        current = new URL(location, current);
+        continue;
+      }
+      if (!response.ok) return '';
+      const contentType = String(response.headers.get('content-type') || '');
+      if (contentType && !/html/i.test(contentType)) return '';
+      const html = await readLimited(response, 512 * 1024);
+      return extractLinkTitle(html);
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function cachedLinkTitle(key) {
+  const hit = linkTitleCache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > LINK_TITLE_TTL) {
+    linkTitleCache.delete(key);
+    return undefined;
+  }
+  return hit.title;
+}
+
+function cacheLinkTitle(key, title) {
+  if (linkTitleCache.size >= LINK_TITLE_MAX_ENTRIES) {
+    const oldest = linkTitleCache.keys().next().value;
+    if (oldest) linkTitleCache.delete(oldest);
+  }
+  linkTitleCache.set(key, { title, at: Date.now() });
 }
 
 async function main() {
@@ -3399,6 +3579,32 @@ async function main() {
       store_epoch: await getStoreEpoch(),
       filtered: Boolean(req.token),
     });
+  });
+
+  // Resolve a page/video title for a link chip. Session-only, cached and
+  // restricted to public HTTP(S) hosts so it cannot probe the local network.
+  app.get('/api/link-title', async (req, res) => {
+    if (req.token) return denyToken(res);
+    const raw = text(req.query.url, 2000);
+    if (!raw) return res.status(400).json({ error: 'URL is required' });
+    let parsed;
+    try { parsed = new URL(raw); } catch { return res.status(400).json({ error: 'Invalid URL' }); }
+    if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
+      return res.status(400).json({ error: 'Invalid URL' });
+    }
+    parsed.hash = '';
+    const key = parsed.href;
+    const cached = cachedLinkTitle(key);
+    if (cached !== undefined) return res.json({ url: key, title: cached });
+    let pending = linkTitlePending.get(key);
+    if (!pending) {
+      pending = fetchLinkTitle(key).finally(() => linkTitlePending.delete(key));
+      linkTitlePending.set(key, pending);
+    }
+    const title = await pending;
+    cacheLinkTitle(key, title);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ url: key, title });
   });
 
   // Full-history search for the UI: /api/state only carries each list's

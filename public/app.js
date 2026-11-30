@@ -7249,6 +7249,7 @@ function linkifyElement(root) {
         target: '_blank',
         rel: 'noopener noreferrer',
         text: match.url,
+        onclick: (event) => event.stopPropagation(),
       }));
       last = match.after;
     }
@@ -7266,23 +7267,57 @@ function stripLinks(root) {
   return root;
 }
 
+const linkTitleCache = new Map();
+const linkTitlePending = new Map();
+
+function loadLinkTitle(url) {
+  if (linkTitleCache.has(url)) return Promise.resolve(linkTitleCache.get(url));
+  if (linkTitlePending.has(url)) return linkTitlePending.get(url);
+  const pending = api(`/api/link-title?url=${encodeURIComponent(url)}`)
+    .then((data) => {
+      const title = typeof data.title === 'string' ? data.title.trim() : '';
+      linkTitleCache.set(url, title);
+      return title;
+    })
+    .catch(() => {
+      linkTitleCache.set(url, '');
+      return '';
+    })
+    .finally(() => linkTitlePending.delete(url));
+  linkTitlePending.set(url, pending);
+  return pending;
+}
+
+function applyLinkTitle(anchor, label, url) {
+  loadLinkTitle(url).then((title) => {
+    if (!title) return;
+    label.textContent = title;
+    anchor.title = `${title}\n${url}`;
+    anchor.setAttribute('aria-label', `Open ${title}`);
+    anchor.classList.add('has-title');
+  });
+}
+
 function linkChip(url) {
-  // Compact chip (icon + domain) instead of a full magenta URL: the full
-  // address stays in the notes field. No third-party favicon service — the
-  // link glyph is inline SVG so domains never leak to Google.
+  // Compact chip (icon + title, falling back to the domain) instead of a full
+  // magenta URL. No third-party favicon service — the link glyph is inline SVG.
   const href = toHref(url);
-  return el('a', {
+  const domain = domainOf(href);
+  const label = el('span', { class: 'link-domain', text: domain });
+  const anchor = el('a', {
     class: 'link-chip',
     href,
     target: '_blank',
     rel: 'noopener noreferrer',
     title: href,
-    'aria-label': `Open link: ${domainOf(href)}`,
+    'aria-label': `Open link: ${domain}`,
     onclick: (event) => event.stopPropagation(),
   }, [
     el('span', { html: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 007.07 0l3.54-3.54a5 5 0 00-7.07-7.07L12 5M14 10a5 5 0 00-7.07 0L3.39 13.54a5 5 0 007.07 7.07L12 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' }),
-    el('span', { class: 'link-domain', text: domainOf(href) }),
+    label,
   ]);
+  applyLinkTitle(anchor, label, href);
+  return anchor;
 }
 
 // Collect links for supplementary chips without removing their visible text
@@ -7517,6 +7552,9 @@ function syncNoteExpanders() {
     }
     const expandable = expanded || note.scrollHeight > note.clientHeight + 1;
     row.classList.toggle('has-long-note', expandable);
+    if (!row.classList.contains('note-row')) {
+      note.classList.toggle('note-fits', !expandable);
+    }
     if (expandable && expanded) expandedSeen = true;
   }
   if (expandedNoteId && !expandedSeen) expandedNoteId = null;

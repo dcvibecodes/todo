@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.7
+
+- **Link chips show page/video titles** - Chips now replace the domain with the page or video title (YouTube uses its oEmbed title), falling back to the domain when a title cannot be fetched. Titles are capped and ellipsised, with the full title and URL in the hover label. The server resolves titles through a cached endpoint that only fetches public HTTP(S) hosts; private/local addresses are rejected.
+- **Short reminder notes keep links clickable** - A reminder note that fits fully without a two-line truncation now shows its linked text directly, so links work even when there is nothing to expand. Longer notes still keep the plain two-line preview and linkify only after expansion.
+- Service worker cache bumped to `workspace-v5.19.7`.
+
 ## What's New in v5.19.6
 
 - **Bare links are clickable in expanded text** - Reminder notes, expanded Note bodies and Docs descriptions now turn bare URLs and domains into real links. Reminder and Note two-line previews stay plain text, so tapping the card still expands it; the separate link chips continue to work as before. Existing inline links, code blocks and block quotes are untouched.
