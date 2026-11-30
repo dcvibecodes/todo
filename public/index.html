@@ -442,7 +442,7 @@
       <header class="sheet-head editor-head">
         <button type="button" class="text-btn" data-close>Cancel</button>
         <span id="editor-heading">New Item</span>
-        <button type="submit" id="editor-submit" class="text-btn strong">Add</button>
+        <button type="submit" id="editor-submit" class="text-btn strong" aria-keyshortcuts="Meta+Enter Control+Enter" title="Add — ⌘+Enter or Ctrl+Enter">Add</button>
       </header>
       <div class="sheet-body editor-body">
         <div class="editor-fields">
@@ -650,7 +650,7 @@
       <header class="sheet-head editor-head">
         <button type="button" class="text-btn" data-close>Cancel</button>
         <span id="note-heading">New Note</span>
-        <button type="submit" id="note-submit" class="text-btn strong">Save</button>
+        <button type="submit" id="note-submit" class="text-btn strong" aria-keyshortcuts="Meta+Enter Control+Enter" title="Save — ⌘+Enter or Ctrl+Enter">Save</button>
       </header>
       <div class="sheet-body editor-body">
         <div class="editor-fields">
@@ -719,7 +719,7 @@
       <header class="sheet-head editor-head">
         <button type="button" class="text-btn" data-close>Cancel</button>
         <span>File</span>
-        <button type="submit" id="doc-save" class="text-btn strong" disabled>Save</button>
+        <button type="submit" id="doc-save" class="text-btn strong" aria-keyshortcuts="Meta+Enter Control+Enter" title="Save — ⌘+Enter or Ctrl+Enter" disabled>Save</button>
       </header>
       <div class="sheet-body editor-body">
         <button type="button" id="doc-image-preview" class="doc-image-preview" hidden aria-label="Preview image">
@@ -791,30 +791,16 @@
     </div>
   </div>
 
-  <div id="discard-sheet" class="sheet" hidden>
+  <div id="discard-sheet" class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-text" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-card discard-card">
       <header class="sheet-head">
         <button type="button" class="text-btn" id="discard-keep" data-close>Keep editing</button>
-        <span>Unsaved changes</span>
+        <span id="discard-title">Unsaved changes</span>
         <button type="button" class="text-btn strong danger-text" id="discard-confirm">Discard</button>
       </header>
       <div class="sheet-body">
         <p class="notify-hint" id="discard-text">You have unsaved changes. If you leave now, your changes will be lost.</p>
-      </div>
-    </div>
-  </div>
-
-  <div id="discard-sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-close></div>
-    <div class="sheet-card discard-card">
-      <header class="sheet-head">
-        <button type="button" class="text-btn" id="discard-keep" data-close>Keep editing</button>
-        <span>Unsaved changes</span>
-        <button type="button" class="text-btn strong danger-text" id="discard-confirm">Discard</button>
-      </header>
-      <div class="sheet-body">
-        <p class="notify-hint">You have unsaved changes. If you leave now, your changes will be lost.</p>
       </div>
     </div>
   </div>

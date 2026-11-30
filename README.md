@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.11
+
+- **Cmd/Ctrl+Enter saves editors** - In the Reminder, Note and Docs editors, `⌘+Enter` on Mac or `Ctrl+Enter` elsewhere submits the open editor with the same validation and Save button state as clicking Save. The shortcut works from the title, notes/body, description and other fields without inserting a new paragraph.
+- **Clear discard prompt** - The unsaved-changes prompt now takes focus immediately, so the editor caret stops blinking behind it. Left/Right arrows move between **Keep editing** and **Discard**, Enter/Space activates the focused choice, and Tab/Shift+Tab stay inside the prompt. The duplicate prompt markup and CSS were removed.
+- Service worker cache bumped to `workspace-v5.19.11`.
+
 ## What's New in v5.19.10
 
 - **Tab stays inside sheets** - The editor, Note, and Docs sheets now include contenteditable fields in the focus trap. Tabbing wraps at the real first and last controls, and if focus somehow lands on the screen behind, it is pulled straight back into the open sheet. Shift+Tab follows the same rule.

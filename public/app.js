@@ -10291,6 +10291,22 @@ const sheetCloseTimers = new WeakMap();
 const SHEET_MOBILE = window.matchMedia('(max-width: 899px)');
 
 let pendingDiscard = null;
+let discardBehindSheet = null;
+let discardReturnFocus = null;
+
+function releaseDiscardPrompt() {
+  const behind = discardBehindSheet;
+  discardBehindSheet = null;
+  if (behind) behind.inert = false;
+  const target = discardReturnFocus;
+  discardReturnFocus = null;
+  return target;
+}
+
+function restoreDiscardFocus(target) {
+  if (!(target instanceof HTMLElement) || !document.contains(target)) return;
+  try { target.focus({ preventScroll: true }); } catch { /* ignore */ }
+}
 
 function sheetHasUnsavedChanges(sheet) {
   if (!sheet || sheet.hidden) return false;
@@ -10313,9 +10329,18 @@ function openDiscardPrompt(sheetId, { fromHistory = false } = {}) {
       history.pushState({ todoSheet: Math.max(1, depth + 1) }, '', location.href);
     } catch { /* history unavailable */ }
   }
+  discardReturnFocus = document.activeElement instanceof HTMLElement
+    ? document.activeElement : null;
+  discardBehindSheet = topOpenSheet();
+  if (discardBehindSheet) discardBehindSheet.inert = true;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   pendingDiscard = sheetId;
   openSheet('#discard-sheet');
-  requestAnimationFrame(() => $('#discard-keep')?.focus());
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (prompt.hidden) return;
+    const keep = $('#discard-keep');
+    if (keep) keep.focus({ preventScroll: true });
+  }));
 }
 
 function closeDiscardPrompt() {
@@ -10326,6 +10351,7 @@ function closeDiscardPrompt() {
 function discardPendingChanges() {
   const target = pendingDiscard;
   pendingDiscard = null;
+  discardReturnFocus = null;
   closeSheet('#discard-sheet');
   if (target) closeSheet('#' + target);
 }
@@ -10349,9 +10375,11 @@ function finishSheetClose(sheet) {
   if (sheet.id === 'pdf-sheet') closePdfViewer();
   if (sheet.id === 'bulk-complete-sheet') pendingBulkCompletion = null;
   if (sheet.id === 'discard-sheet') pendingDiscard = null;
+  const discardFocus = sheet.id === 'discard-sheet' ? releaseDiscardPrompt() : null;
   sheet.hidden = true;
   sheet.classList.remove('is-visible');
   syncSheetState();
+  if (discardFocus) restoreDiscardFocus(discardFocus);
 }
 
 function openSheet(selector) {
@@ -10425,12 +10453,14 @@ function closeTopSheetInPlace() {
     if (sheet.id === 'pdf-sheet') closePdfViewer();
     if (sheet.id === 'bulk-complete-sheet') pendingBulkCompletion = null;
     if (sheet.id === 'discard-sheet') pendingDiscard = null;
+    const discardFocus = sheet.id === 'discard-sheet' ? releaseDiscardPrompt() : null;
     const timer = sheetCloseTimers.get(sheet);
     if (timer) clearTimeout(timer);
     sheetCloseTimers.delete(sheet);
     closingSheets.delete(sheet);
     sheet.hidden = true;
     sheet.classList.remove('is-visible');
+    if (discardFocus) restoreDiscardFocus(discardFocus);
   }
   syncSheetState();
   return open.length > 0;
@@ -12496,6 +12526,41 @@ document.addEventListener('keydown', (event) => {
   if ($('#username-gate') && !$('#username-gate').hidden) return;
   trapSheetTab(event);
 });
+
+// Cmd/Ctrl+Enter saves the item editor without touching the text. Capture
+// phase keeps the Enter handlers inside contenteditable notes from firing.
+document.addEventListener('keydown', (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+  if (event.key !== 'Enter' || event.isComposing) return;
+  const sheet = topOpenSheet();
+  if (!sheet) return;
+  const config = {
+    editor: { form: '#editor-form', submit: '#editor-submit' },
+    'note-editor': { form: '#note-form', submit: '#note-submit' },
+    'doc-sheet': { form: '#doc-form', submit: '#doc-save' },
+  }[sheet.id];
+  if (!config) return;
+  const form = $(config.form);
+  const submit = $(config.submit);
+  if (!form || !submit) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (submit.disabled) return;
+  form.requestSubmit(submit);
+}, true);
+
+// The discard prompt is a two-choice alert: left picks Keep editing, right
+// picks Discard. Enter/Space then activates the focused choice.
+document.addEventListener('keydown', (event) => {
+  const prompt = $('#discard-sheet');
+  if (!prompt || prompt.hidden) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const target = event.key === 'ArrowLeft' ? $('#discard-keep') : $('#discard-confirm');
+  if (!target) return;
+  event.preventDefault();
+  event.stopPropagation();
+  target.focus({ preventScroll: true });
+}, true);
 
 async function refreshOnResume() {
   if (!state.authenticated) return;

@@ -5448,9 +5448,6 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
 #discard-sheet { z-index: 85; }
 .discard-card { width: min(440px, 100%); }
 
-#discard-sheet { z-index: 85; }
-.discard-card { width: min(440px, 100%); }
-
 /* Card body text size */
 .settings-row > .settings-range-wrap {
   position: relative;
