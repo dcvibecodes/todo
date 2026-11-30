@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.9
+
+- **Every note body expands** - Reminder notes and Note bodies now expand on click even when the text already fits in the preview. The preview always stays plain and small with no clickable links; clicking switches to the larger linked text and clicking again collapses it. This removes the old shortcut that made short notes look pre-expanded.
+- Service worker cache bumped to `workspace-v5.19.9`.
+
 ## What's New in v5.19.8
 
 - **Longer Comfortable and Compact previews** - Collapsed previews now show up to three lines in Comfortable and two lines in Compact instead of two and one. This applies to Reminder notes, Note cards and Docs descriptions; the full card text still appears when expanded.

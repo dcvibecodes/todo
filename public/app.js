@@ -7550,12 +7550,9 @@ function syncNoteExpanders() {
       note.style.height = '';
       note.style.overflow = '';
     }
-    const expandable = expanded || note.scrollHeight > note.clientHeight + 1;
-    row.classList.toggle('has-long-note', expandable);
-    if (!row.classList.contains('note-row')) {
-      note.classList.toggle('note-fits', !expandable);
-    }
-    if (expandable && expanded) expandedSeen = true;
+    const hasText = Boolean(note.textContent.trim());
+    row.classList.toggle('has-long-note', hasText);
+    if (hasText && expanded) expandedSeen = true;
   }
   if (expandedNoteId && !expandedSeen) expandedNoteId = null;
 }

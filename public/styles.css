@@ -2098,8 +2098,6 @@ html.deleting-row #content { overflow-anchor: none; }
 }
 .reminder-notes.is-expanded .reminder-note-preview { display: none; }
 .reminder-notes.is-expanded .reminder-note-full { display: block; }
-.reminder-notes.note-fits .reminder-note-preview { display: none; }
-.reminder-notes.note-fits .reminder-note-full { display: block; }
 
 html body .reminder-notes.is-expanded { font-size: min(var(--card-body-size), 19.2px); }
 html body .reminder.is-note-expanded .reminder-title {
