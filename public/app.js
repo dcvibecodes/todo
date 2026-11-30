@@ -10539,6 +10539,8 @@ function focusableIn(sheet) {
 function trapSheetTab(event) {
   const sheet = topOpenSheet();
   if (!sheet) return;
+  if (event.defaultPrevented) return;
+  if (event.target instanceof Element && event.target.closest('#inline-link-picker')) return;
   const focusable = focusableIn(sheet);
   if (!focusable.length) return;
   const first = focusable[0];
@@ -10561,6 +10563,7 @@ function trapSheetTab(event) {
 document.addEventListener('focusin', (event) => {
   const sheet = topOpenSheet();
   if (!sheet || sheet.contains(event.target)) return;
+  if (event.target instanceof Element && event.target.closest('#inline-link-picker')) return;
   const focusable = focusableIn(sheet);
   if (focusable.length) focusable[0].focus({ preventScroll: true });
 });
@@ -12151,6 +12154,20 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
     inlinePickerBack();
+    return;
+  }
+  if (event.key === 'Tab') {
+    const picker = $('#inline-link-picker');
+    const focusable = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', picker)
+      .filter((node) => !node.disabled && node.offsetParent !== null);
+    if (!focusable.length) return;
+    const current = focusable.indexOf(document.activeElement);
+    event.preventDefault();
+    event.stopPropagation();
+    const next = event.shiftKey
+      ? (current <= 0 ? focusable.length - 1 : current - 1)
+      : (current < 0 ? 0 : (current + 1) % focusable.length);
+    focusable[next].focus({ preventScroll: true });
     return;
   }
   const rows = $$('.inline-link-row', $('#inline-link-list'));

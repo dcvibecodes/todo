@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.4
+
+- **Slash-link keyboard navigation fixed** - The inline link picker now keeps keyboard focus while it is open, so ArrowUp/ArrowDown move through tenants, folders and items again. Enter opens the focused row, Tab/Shift+Tab cycle inside the picker, and Escape still backs out.
+- Service worker cache bumped to `workspace-v5.20.4`.
+
 ## What's New in v5.20.3
 
 - **Heading gaps in expanded notes** - Consecutive headings now keep their normal block spacing in expanded note cards. The inline-heading rule was only meant for the collapsed preview and was accidentally flattening H1/H2/H3 in the full note.
