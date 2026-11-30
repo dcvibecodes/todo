@@ -2591,7 +2591,9 @@ body.sheet-open .sidebar {
   white-space: nowrap;
 }
 
-.sheet-head .text-btn { padding: 4px 0; color: var(--text-2); font-size: 0.8125rem; }
+.sheet-head .text-btn { padding: 4px 10px; color: var(--text-2); font-size: 0.8125rem; }
+.sheet-head > .text-btn:first-child { margin-left: -10px; }
+.sheet-head > .text-btn:last-child { margin-right: -10px; }
 .sheet-head .text-btn:hover { background: transparent; color: var(--text); }
 .sheet-head .text-btn:focus-visible,
 #discard-sheet .text-btn:focus {
