@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.6
+
+- **Bare links are clickable in expanded text** - Reminder notes, expanded Note bodies and Docs descriptions now turn bare URLs and domains into real links. Reminder and Note two-line previews stay plain text, so tapping the card still expands it; the separate link chips continue to work as before. Existing inline links, code blocks and block quotes are untouched.
+- Service worker cache bumped to `workspace-v5.19.6`.
+
 ## What's New in v5.19.5
 
 - **Higher expanded-card text size** - The expanded-card text-size slider now goes up to 14.4 pt (19.2 px), two pixels above the old maximum, while the minimum stays at 10.25 pt. Expanded note bodies and titles clamp at the higher values, so the top of the slider now genuinely enlarges the text. The default stays 11.575 pt, which means the centre mark is now a little larger than the default.

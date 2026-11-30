@@ -5105,14 +5105,14 @@ function noteRow(note, options = {}) {
         class: 'reminder-note-full',
         html: note.body_format === 'html' ? safeNoteHtml(note.body, false) : noteMarkdownHtml(note.body),
       });
+      linkifyElement(full);
       if (note.body_format === 'html') decorateCodeBlocks(full);
-      return el('div', { class: 'reminder-notes' }, [
-        el('div', {
-          class: 'reminder-note-preview',
-          html: note.body_format === 'html' ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
-        }),
-        full,
-      ]);
+      const preview = el('div', {
+        class: 'reminder-note-preview',
+        html: note.body_format === 'html' ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
+      });
+      stripLinks(preview);
+      return el('div', { class: 'reminder-notes' }, [preview, full]);
     })() : null,
   ]);
   const extras = attachmentExtras(attachments);
@@ -5190,7 +5190,15 @@ function docRow(doc, options = {}) {
         el('span', { text: folder.name }),
       ]) : null,
       doc.description
-        ? el('div', { class: 'doc-description', html: inlineTokensHtml(doc.description), title: doc.description })
+        ? (() => {
+          const description = el('div', {
+            class: 'doc-description',
+            html: inlineTokensHtml(doc.description),
+            title: doc.description,
+          });
+          linkifyElement(description);
+          return description;
+        })()
         : null,
       formatAddedDate(doc.created_at)
         ? el('div', { class: 'doc-added meta-tail' }, [
@@ -7205,6 +7213,59 @@ function domainOf(url) {
   }
 }
 
+function linkifyElement(root) {
+  if (!root) return root;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (parent && parent.closest('a, pre, code')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue || '';
+    const matches = [];
+    URL_PATTERN.lastIndex = 0;
+    for (const match of text.matchAll(URL_PATTERN)) {
+      const raw = match[0];
+      const url = cleanUrl(raw);
+      const offset = raw.indexOf(url);
+      if (!url || offset < 0) continue;
+      matches.push({
+        start: match.index,
+        url,
+        after: match.index + offset + url.length,
+      });
+    }
+    if (!matches.length) continue;
+    const fragment = document.createDocumentFragment();
+    let last = 0;
+    for (const match of matches) {
+      if (match.start > last) fragment.append(document.createTextNode(text.slice(last, match.start)));
+      fragment.append(el('a', {
+        href: toHref(match.url),
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: match.url,
+      }));
+      last = match.after;
+    }
+    if (last < text.length) fragment.append(document.createTextNode(text.slice(last)));
+    node.replaceWith(fragment);
+  }
+  return root;
+}
+
+function stripLinks(root) {
+  if (!root) return root;
+  for (const link of Array.from(root.querySelectorAll('a'))) {
+    link.replaceWith(document.createTextNode(link.textContent || ''));
+  }
+  return root;
+}
+
 function linkChip(url) {
   // Compact chip (icon + domain) instead of a full magenta URL: the full
   // address stays in the notes field. No third-party favicon service — the
@@ -7548,10 +7609,19 @@ function reminderRow(reminder, options = {}) {
     const parts = noteParts(reminder.notes);
     if (parts.text) {
       const expanded = expandedNoteId === String(reminder.id);
-      const note = el('div', {
-        class: 'reminder-notes' + (expanded ? ' is-expanded' : ''),
+      const preview = el('div', {
+        class: 'reminder-note-preview',
         html: inlineTokensHtml(parts.text),
       });
+      stripLinks(preview);
+      const full = el('div', {
+        class: 'reminder-note-full',
+        html: inlineTokensHtml(parts.text),
+      });
+      linkifyElement(full);
+      const note = el('div', {
+        class: 'reminder-notes' + (expanded ? ' is-expanded' : ''),
+      }, [preview, full]);
       body.append(el('div', { class: 'note-wrap' }, [note]));
     }
     if (parts.links.length) {
