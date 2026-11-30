@@ -4778,9 +4778,9 @@ body.sheet-open .sidebar {
   margin-bottom: 0;
 }
 
-.reminder-notes h1,
-.reminder-notes h2,
-.reminder-notes h3 {
+.reminder-notes:not(.is-expanded) h1,
+.reminder-notes:not(.is-expanded) h2,
+.reminder-notes:not(.is-expanded) h3 {
   margin: 0;
   font-size: inherit;
   display: inline;
