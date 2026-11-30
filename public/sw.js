@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'workspace-v5.20.0';
+const CACHE = 'workspace-v5.20.2';
 const ASSETS = [
   '/',
   '/index.html',

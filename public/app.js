@@ -9777,13 +9777,6 @@ function applyNoteFormat(kind) {
     requestAnimationFrame(updateNoteFormatState);
     return;
   }
-  if (kind === 'hr') {
-    if (!document.execCommand('insertHTML', false, '<hr><p><br></p>')) {
-      document.execCommand('insertParagraph', false, null);
-    }
-    requestAnimationFrame(updateNoteFormatState);
-    return;
-  }
   const command = kind === 'ul' ? 'insertUnorderedList'
     : kind === 'ol' ? 'insertOrderedList'
       : kind === 'strike' ? 'strikeThrough' : kind;

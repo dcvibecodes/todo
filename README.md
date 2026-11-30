@@ -2,6 +2,16 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.2
+
+- **Divider option removed, line break restored** - The horizontal-rule button is gone from the Notes toolbar. The line-break `↵` button is back, and Shift+Enter still inserts a line break. Existing notes that already contain a horizontal rule still display it.
+- Service worker cache bumped to `workspace-v5.20.2`.
+
+## What's New in v5.20.1
+
+- **Line-break toolbar button removed** - The `↵` formatting button is gone. Shift+Enter still inserts a line break, and the editor hint now says that directly.
+- Service worker cache bumped to `workspace-v5.20.1`.
+
 ## What's New in v5.20.0
 
 - **Scrawl-style formatting in Notes** - The note editor now mirrors Scrawl's formatting set (except image insertion): bold, italic, underline, strikethrough, H1/H2/H3, inline code, code block, blockquote, bullet/numbered lists, links, horizontal rule and line break. Bold/italic/underline also work with `⌘/Ctrl+B`, `⌘/Ctrl+I` and `⌘/Ctrl+U`.
