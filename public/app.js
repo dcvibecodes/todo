@@ -2755,6 +2755,7 @@ function render() {
   syncSelectionUI();
   state.justAddedId = null;
   applyPendingInlineFocus();
+  scheduleLinkChipOverflowSync();
   document.body.classList.remove('app-loading');
 }
 
@@ -7300,6 +7301,7 @@ function applyLinkTitle(anchor, label, url) {
     anchor.title = `${title}\n${url}`;
     anchor.setAttribute('aria-label', `Open ${title}`);
     anchor.classList.add('has-title');
+    scheduleLinkChipOverflowSync();
   });
 }
 
@@ -7323,6 +7325,65 @@ function linkChip(url) {
   ]);
   applyLinkTitle(anchor, label, href);
   return anchor;
+}
+
+let linkChipSyncFrame = 0;
+
+function scheduleLinkChipOverflowSync() {
+  if (linkChipSyncFrame) return;
+  linkChipSyncFrame = requestAnimationFrame(() => {
+    linkChipSyncFrame = 0;
+    for (const row of $$('.reminder')) syncLinkChipOverflow(row);
+  });
+}
+
+function syncLinkChipOverflow(row) {
+  const wrap = row.querySelector('.reminder-links');
+  if (!wrap || !row.isConnected || row.offsetParent === null) return;
+  const chips = Array.from(wrap.querySelectorAll('.link-chip:not(.link-chip-more)'));
+  let more = wrap.querySelector('.link-chip-more');
+  if (!chips.length) {
+    if (more) more.remove();
+    return;
+  }
+  chips.forEach((chip) => { chip.hidden = false; });
+  if (row.classList.contains('is-note-expanded')) {
+    if (more) more.hidden = true;
+    return;
+  }
+  const tops = [...new Set(chips.map((chip) => chip.offsetTop))];
+  if (tops.length <= 2) {
+    if (more) more.hidden = true;
+    return;
+  }
+  if (!more) {
+    more = el('button', {
+      type: 'button',
+      class: 'link-chip link-chip-more',
+      title: 'Show all links',
+      'aria-label': 'Show all links',
+    });
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const note = row.querySelector('.reminder-notes');
+      if (note) toggleNoteForRow(row, note);
+    });
+    wrap.append(more);
+  } else {
+    wrap.append(more);
+  }
+  more.hidden = false;
+  const secondRowTop = tops[1];
+  let visible = chips.filter((chip) => chip.offsetTop <= secondRowTop).length;
+  for (let keep = visible; keep >= 0; keep -= 1) {
+    chips.forEach((chip, index) => { chip.hidden = index >= keep; });
+    const hidden = chips.length - keep;
+    more.textContent = `+${hidden} more`;
+    more.title = `${hidden} more link${hidden === 1 ? '' : 's'}`;
+    more.setAttribute('aria-label', `Show ${hidden} more link${hidden === 1 ? '' : 's'}`);
+    const rows = new Set(chips.slice(0, keep).concat(more).map((node) => node.offsetTop)).size;
+    if (rows <= 2) break;
+  }
 }
 
 // Collect links for supplementary chips without removing their visible text
@@ -7490,6 +7551,7 @@ function animateNote(note, expand, onDone) {
   const fromTitleFont = title ? getComputedStyle(title).fontSize : null;
   note.classList.toggle('is-expanded', expand);
   row?.classList.toggle('is-note-expanded', expand);
+  if (row) syncLinkChipOverflow(row);
   const to = note.getBoundingClientRect().height;
   const toFont = getComputedStyle(note).fontSize;
   const toTitleFont = title ? getComputedStyle(title).fontSize : null;
@@ -7518,6 +7580,7 @@ function animateNote(note, expand, onDone) {
   const cleanup = () => {
     note.style.height = '';
     note.style.overflow = '';
+    if (row) syncLinkChipOverflow(row);
   };
   anim.onfinish = () => { cleanup(); if (onDone) onDone(); };
   anim.oncancel = cleanup;
@@ -7557,6 +7620,7 @@ function syncNoteExpanders() {
     }
     const hasText = Boolean(note.textContent.trim());
     row.classList.toggle('has-long-note', hasText);
+    syncLinkChipOverflow(row);
     if (hasText && expanded) expandedSeen = true;
   }
   if (expandedNoteId && !expandedSeen) expandedNoteId = null;

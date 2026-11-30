@@ -2,6 +2,13 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.5
+
+- **Two-row chip previews** - Collapsed Reminder cards show link chips in at most two rows. If more chips would spill onto a third row, the tail is replaced by one `+N more` chip that still fits inside the two rows. Clicking it expands the card; expanded cards show every chip. Counts and layout recalculate after page titles load, on resize, density changes and expand/collapse.
+- **Soft focus in the slash-link picker** - Arrow-key selection in the inline link picker now uses only the soft filled-row background, with no hard accent outline.
+- Compact density also wraps chips up to two rows instead of clipping them to one.
+- Service worker cache bumped to `workspace-v5.20.5`.
+
 ## What's New in v5.20.4
 
 - **Slash-link keyboard navigation fixed** - The inline link picker now keeps keyboard focus while it is open, so ArrowUp/ArrowDown move through tenants, folders and items again. Enter opens the focused row, Tab/Shift+Tab cycle inside the picker, and Escape still backs out.
