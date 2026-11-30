@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.13
+
+- **Soft focus background** - Keyboard focus on sheet-header actions and the discard choices now uses only the same soft filled-pill background as a hover state. The hard accent outline has been removed.
+- Service worker cache bumped to `workspace-v5.19.13`.
+
 ## What's New in v5.19.12
 
 - **Visible keyboard focus on sheet actions** - Sheet-header Cancel/Save buttons and both discard-prompt choices now show a filled pill plus an accent focus ring when focused by keyboard or arrow keys. Focus is no longer invisible.
