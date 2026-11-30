@@ -4926,6 +4926,7 @@ function noteMarkdownHtml(value) {
   ));
   html = html.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>');
   html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
   html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g,
     (match, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
@@ -4955,6 +4956,10 @@ function safeNoteHtml(value, preview = false) {
     if (tag === 'B' || tag === 'STRONG') return `<strong>${inner}</strong>`;
     if (tag === 'I' || tag === 'EM') return `<em>${inner}</em>`;
     if (tag === 'U') return `<u>${inner}</u>`;
+    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') return `<s>${inner}</s>`;
+    if (tag === 'HR') return '<hr>';
+    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') return `<s>${inner}</s>`;
+    if (tag === 'HR') return preview ? '<br>' : '<hr>';
     if (tag === 'A') {
       const link = node.getAttribute('data-ws-link') || '';
       if (/^(reminder|note|doc):\d+$/.test(link)) {
@@ -9607,6 +9612,7 @@ const NOTE_FORMAT_COMMANDS = {
   bold: 'bold',
   italic: 'italic',
   underline: 'underline',
+  strike: 'strikeThrough',
   ul: 'insertUnorderedList',
   ol: 'insertOrderedList',
 };
@@ -9627,13 +9633,18 @@ function updateNoteFormatState() {
     }
     try {
       const block = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      active.heading = block === 'h2';
+      active.h1 = block === 'h1';
+      active.h2 = block === 'h2';
+      active.h3 = block === 'h3';
     } catch {
-      active.heading = false;
+      active.h1 = false;
+      active.h2 = false;
+      active.h3 = false;
     }
     const anchor = selection.anchorNode;
     const element = anchor && anchor.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
     active.link = Boolean(element?.closest('a'));
+    active.inlinecode = Boolean(element?.closest('code')) && !element?.closest('pre');
     active.code = Boolean(element?.closest('pre'));
     active.quote = Boolean(element?.closest('blockquote'));
     if (active.link) active.underline = Boolean(element?.closest('u'));
@@ -9700,6 +9711,36 @@ function toggleNoteBlock(tag) {
   document.execCommand('formatBlock', false, `<${tag}>`);
 }
 
+function toggleInlineCode() {
+  const body = $('#n-body');
+  if (!body) return;
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount) return;
+  let node = selection.anchorNode;
+  while (node && node !== body) {
+    if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'CODE' && !node.closest('pre')) {
+      const text = document.createTextNode(node.textContent || '');
+      node.replaceWith(text);
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    node = node.parentNode;
+  }
+  const range = selection.getRangeAt(0);
+  if (range.collapsed) return;
+  try {
+    const code = document.createElement('code');
+    range.surroundContents(code);
+    const next = document.createRange();
+    next.selectNodeContents(code);
+    selection.removeAllRanges();
+    selection.addRange(next);
+  } catch { /* selection crosses blocks */ }
+}
+
 function applyNoteFormat(kind) {
   const body = $('#n-body');
   if (!body) return;
@@ -9720,18 +9761,32 @@ function applyNoteFormat(kind) {
     requestAnimationFrame(updateNoteFormatState);
     return;
   }
+  if (kind === 'inlinecode') {
+    toggleInlineCode();
+    requestAnimationFrame(updateNoteFormatState);
+    return;
+  }
   if (kind === 'code' || kind === 'quote') {
     toggleNoteBlock(kind === 'code' ? 'pre' : 'blockquote');
     requestAnimationFrame(updateNoteFormatState);
     return;
   }
-  if (kind === 'heading') {
-    const current = document.queryCommandValue('formatBlock').toLowerCase();
-    document.execCommand('formatBlock', false, current === 'h2' ? 'p' : 'h2');
+  if (kind === 'h1' || kind === 'h2' || kind === 'h3') {
+    const current = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    document.execCommand('formatBlock', false, current === kind ? 'p' : `<${kind}>`);
     requestAnimationFrame(updateNoteFormatState);
     return;
   }
-  const command = kind === 'ul' ? 'insertUnorderedList' : kind === 'ol' ? 'insertOrderedList' : kind;
+  if (kind === 'hr') {
+    if (!document.execCommand('insertHTML', false, '<hr><p><br></p>')) {
+      document.execCommand('insertParagraph', false, null);
+    }
+    requestAnimationFrame(updateNoteFormatState);
+    return;
+  }
+  const command = kind === 'ul' ? 'insertUnorderedList'
+    : kind === 'ol' ? 'insertOrderedList'
+      : kind === 'strike' ? 'strikeThrough' : kind;
   document.execCommand(command, false, null);
   requestAnimationFrame(updateNoteFormatState);
 }
@@ -12156,6 +12211,15 @@ $('#note-link-cancel').addEventListener('click', () => {
 });
 $('#n-body').addEventListener('keydown', (event) => {
   if (event.isComposing) return;
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const key = String(event.key || '').toLowerCase();
+    const shortcutFormat = { b: 'bold', i: 'italic', u: 'underline' }[key];
+    if (shortcutFormat) {
+      event.preventDefault();
+      applyNoteFormat(shortcutFormat);
+      return;
+    }
+  }
   const body = event.currentTarget;
   if (event.key === 'Enter') {
     if (event.shiftKey) {

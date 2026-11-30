@@ -656,15 +656,20 @@
         <div class="editor-fields">
           <textarea id="n-title" class="e-title" placeholder="Note title" rows="1" maxlength="500" required autocomplete="off"></textarea>
         <div class="note-format-bar" role="toolbar" aria-label="Note formatting">
-          <button type="button" class="note-format-btn" data-note-format="bold" aria-pressed="false" title="Bold" aria-label="Bold"><strong>B</strong></button>
-          <button type="button" class="note-format-btn" data-note-format="italic" aria-pressed="false" title="Italic" aria-label="Italic"><em>I</em></button>
-          <button type="button" class="note-format-btn" data-note-format="underline" aria-pressed="false" title="Underline" aria-label="Underline"><span class="underline">U</span></button>
-          <button type="button" class="note-format-btn" data-note-format="heading" aria-pressed="false" title="Heading" aria-label="Heading">H2</button>
-          <button type="button" class="note-format-btn" data-note-format="code" aria-pressed="false" title="Code block" aria-label="Code block">&lt;/&gt;</button>
+          <button type="button" class="note-format-btn" data-note-format="bold" aria-pressed="false" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
+          <button type="button" class="note-format-btn" data-note-format="italic" aria-pressed="false" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
+          <button type="button" class="note-format-btn" data-note-format="underline" aria-pressed="false" title="Underline (Ctrl+U)" aria-label="Underline"><span class="underline">U</span></button>
+          <button type="button" class="note-format-btn" data-note-format="strike" aria-pressed="false" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+          <button type="button" class="note-format-btn" data-note-format="h1" aria-pressed="false" title="Heading 1" aria-label="Heading 1">H1</button>
+          <button type="button" class="note-format-btn" data-note-format="h2" aria-pressed="false" title="Heading 2" aria-label="Heading 2">H2</button>
+          <button type="button" class="note-format-btn" data-note-format="h3" aria-pressed="false" title="Heading 3" aria-label="Heading 3">H3</button>
+          <button type="button" class="note-format-btn" data-note-format="inlinecode" aria-pressed="false" title="Inline code" aria-label="Inline code">&lt;&gt;</button>
+          <button type="button" class="note-format-btn" data-note-format="code" aria-pressed="false" title="Code block" aria-label="Code block">{ }</button>
           <button type="button" class="note-format-btn" data-note-format="quote" aria-pressed="false" title="Blockquote" aria-label="Blockquote">&#8220;</button>
           <button type="button" class="note-format-btn" data-note-format="ul" aria-pressed="false" title="Bullet list" aria-label="Bullet list">&bull;</button>
           <button type="button" class="note-format-btn" data-note-format="ol" aria-pressed="false" title="Numbered list" aria-label="Numbered list">1.</button>
           <button type="button" class="note-format-btn" data-note-format="link" aria-pressed="false" title="Add link" aria-label="Add link">Link</button>
+          <button type="button" class="note-format-btn" data-note-format="hr" title="Horizontal rule" aria-label="Horizontal rule">&#8213;</button>
           <button type="button" class="note-format-btn" data-note-format="linebreak" title="Line break (Shift+Enter)" aria-label="Line break">&#8629;</button>
         </div>
         <div id="note-link-row" class="note-link-row" hidden>

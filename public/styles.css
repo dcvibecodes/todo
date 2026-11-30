@@ -2124,6 +2124,9 @@ html body .reminder.is-note-expanded .reminder-title {
   white-space: normal;
 }
 .note-row .reminder-note-full p { margin: 0 0 1em; }
+.note-row .reminder-note-full h1:first-child,
+.note-row .reminder-note-full h2:first-child,
+.note-row .reminder-note-full h3:first-child { margin-top: 0; }
 .note-row .reminder-note-full h1 {
   margin: 0.4em 0 0.2em;
   font-size: 1.25em;
@@ -4660,6 +4663,9 @@ body.sheet-open .sidebar {
   line-height: 1.25;
 }
 
+.note-rich h1:first-child,
+.note-rich h2:first-child,
+.note-rich h3:first-child { margin-top: 0; }
 .note-rich h1 { font-size: 1.25em; font-weight: 550; }
 .note-rich h2 {
   margin: 0.6em 0 0.25em;
@@ -4740,6 +4746,17 @@ body.sheet-open .sidebar {
   background: transparent;
   font-size: inherit;
 }
+
+.note-rich hr,
+.reminder-notes hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1em 0;
+}
+.note-rich s,
+.note-rich strike,
+.reminder-notes s,
+.reminder-notes strike { text-decoration: line-through; }
 
 .note-rich blockquote,
 .reminder-notes blockquote {
