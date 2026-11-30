@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.19.8
+
+- **Longer Comfortable and Compact previews** - Collapsed previews now show up to three lines in Comfortable and two lines in Compact instead of two and one. This applies to Reminder notes, Note cards and Docs descriptions; the full card text still appears when expanded.
+- **Tighter Compact action row** - The compact card action strip keeps the same width and icon sizes, but its top/bottom padding drops from 6px to 3px so compact rows stay tight without shrinking the touch targets.
+- Service worker cache bumped to `workspace-v5.19.8`.
+
 ## What's New in v5.19.7
 
 - **Link chips show page/video titles** - Chips now replace the domain with the page or video title (YouTube uses its oEmbed title), falling back to the domain when a title cannot be fetched. Titles are capped and ellipsised, with the full title and URL in the hover label. The server resolves titles through a cached endpoint that only fetches public HTTP(S) hosts; private/local addresses are rejected.
