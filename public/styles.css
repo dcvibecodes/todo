@@ -2593,6 +2593,13 @@ body.sheet-open .sidebar {
 
 .sheet-head .text-btn { padding: 4px 0; color: var(--text-2); font-size: 0.8125rem; }
 .sheet-head .text-btn:hover { background: transparent; color: var(--text); }
+.sheet-head .text-btn:focus-visible,
+#discard-sheet .text-btn:focus {
+  background: var(--fill);
+  color: var(--text);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .sheet-head .strong { color: var(--accent); font-weight: 600; }
 /* The editor and Settings primary action swaps to "Adding..."/"Saving...";
    reserving the width keeps the centred title from shifting. */
