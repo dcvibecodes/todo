@@ -2257,6 +2257,15 @@ html body .reminder.is-note-expanded .reminder-title {
 /* Mobile and narrow widths: the wrapper is transparent, groups stack as before. */
 .row-action-stack { display: contents; }
 
+/* Day Peek sits inside the resizable sidebar, which can be narrower than the
+   desktop card's 220px text column. Keep those rows in the stacked layout so
+   the preview card never overflows and gets clipped at the minimum width. */
+.day-card .reminder-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .snooze-hours { display: inline-flex; gap: 8px; }
 
 .row-actions-label {

@@ -2,6 +2,14 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.6
+
+- **Instant completion** - Tapping Complete (or a completed item’s circle to undo) moves the row immediately, before the PATCH returns. The request confirms in the background; a failure restores the row and shows the error toast. Recurring items keep the circle fill and advance to the server’s next date.
+- **No stale state after a completion** - `/api/state` responses now carry a sequence and local-edit guard, so an older background reload can no longer overwrite a newer completion. Completing from Day Peek updates the dots and card at once.
+- **Code names stay plain text** - Bare domains only become link chips when they end in a known top-level domain, so `app.js`, `err.message`, `state.search` and backtick-wrapped text no longer create dead links.
+- **Day Peek at the narrowest sidebar** - The preview card keeps its stacked layout instead of being clipped by the desktop card grid.
+- Service worker cache bumped to `workspace-v5.20.6`.
+
 ## What's New in v5.20.5
 
 - **Two-row chip previews** - Collapsed Reminder cards show link chips in at most two rows. If more chips would spill onto a third row, the tail is replaced by one `+N more` chip that still fits inside the two rows. Clicking it expands the card; expanded cards show every chip. Counts and layout recalculate after page titles load, on resize, density changes and expand/collapse.

@@ -1611,8 +1611,18 @@ async function logout() {
 
 /* ---------------- Data ---------------- */
 
+// /api/state replaces the whole list, so two overlapping GETs can land out of
+// order and paint older data over a fresh completion. Every call takes a
+// sequence number and the response is dropped if a newer load started, or if
+// a local (optimistic) edit landed while this request was in flight.
+let stateLoadSeq = 0;
+let stateLocalVersion = 0;
+
 async function loadState() {
+  const seq = ++stateLoadSeq;
+  const localVersion = stateLocalVersion;
   const data = await api('/api/state');
+  if (seq !== stateLoadSeq || localVersion !== stateLocalVersion) return false;
   state.lists = data.lists || [];
   state.reminders = data.reminders || [];
   state.notes = data.notes || [];
@@ -1628,8 +1638,10 @@ async function loadState() {
   if (state.lastListId && !listById(state.lastListId)) {
     state.lastListId = state.lists[0] ? state.lists[0].id : null;
   }
+  if (seq !== stateLoadSeq || localVersion !== stateLocalVersion) return false;
   // Mutations reload state; keep an active search in sync with them.
   if (state.search) await runSearch(state.search);
+  return true;
 }
 
 let refreshing = false;
@@ -7196,12 +7208,59 @@ function renderScheduled(content, items) {
 }
 
 // Full URLs plus bare domains ("example.com", "www.example.com/path") so
-// notes don't require a scheme to become chips. Only the first matching
-// alternative consumes a scheme-prefixed URL, avoiding double matches.
-const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/gi;
+// notes don't require a scheme to become chips. Bare domains only match a
+// known top-level domain, so code and file names such as `app.js`,
+// `err.message` or `state.search` never turn into dead links.
+const LINK_TLDS = [
+  'com', 'org', 'net', 'edu', 'gov', 'mil', 'int', 'info', 'biz', 'name',
+  'pro', 'mobi', 'asia', 'xyz', 'site', 'online', 'store', 'tech', 'cloud',
+  'page', 'blog', 'design', 'art', 'news', 'live', 'life', 'world', 'today',
+  'email', 'link', 'web', 'shop', 'club', 'space', 'fun', 'icu', 'top',
+  'dev', 'app', 'io', 'co', 'ai', 'me', 'tv', 'cc',
+  'uk', 'us', 'ca', 'au', 'nz', 'za', 'ae', 'sg', 'hk', 'jp', 'cn', 'kr',
+  'in', 'pk', 'bd', 'lk', 'np', 'ru', 'br', 'mx', 'ar', 'cl', 'id', 'my',
+  'th', 'vn', 'ph', 'tr', 'il', 'sa', 'qa', 'kw', 'om', 'bh', 'eg',
+  'de', 'fr', 'es', 'it', 'nl', 'be', 'ch', 'at', 'se', 'no', 'dk', 'fi',
+  'pl', 'pt', 'ie',
+].sort((a, b) => b.length - a.length).join('|');
+
+const URL_PATTERN = new RegExp(
+  `(?:https?:\\/\\/|www\\.)[^\\s<>"']+|\\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:${LINK_TLDS})\\b(?:\\/[^\\s<>"']*)?`,
+  'gi',
+);
 
 function cleanUrl(value) {
   return String(value).replace(/^[\s(<\[]+|[),.;!?:\]>]+$/g, '');
+}
+
+// Anything wrapped in backticks is code, never a link.
+function codeRanges(text) {
+  const ranges = [];
+  for (const match of text.matchAll(/(`+)[\s\S]*?\1/g)) {
+    ranges.push([match.index, match.index + match[0].length]);
+  }
+  return ranges;
+}
+
+function rangeContainsCode(start, end, ranges) {
+  return ranges.some(([from, to]) => start < to && end > from);
+}
+
+function findTextLinks(text) {
+  const links = [];
+  const code = codeRanges(text);
+  URL_PATTERN.lastIndex = 0;
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const raw = match[0];
+    const url = cleanUrl(raw);
+    const offset = raw.indexOf(url);
+    if (!url || offset < 0) continue;
+    const start = match.index + offset;
+    const end = start + url.length;
+    if (rangeContainsCode(start, end, code)) continue;
+    links.push({ start, end, url });
+  }
+  return links;
 }
 
 function toHref(value) {
@@ -7232,19 +7291,7 @@ function linkifyElement(root) {
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
     const text = node.nodeValue || '';
-    const matches = [];
-    URL_PATTERN.lastIndex = 0;
-    for (const match of text.matchAll(URL_PATTERN)) {
-      const raw = match[0];
-      const url = cleanUrl(raw);
-      const offset = raw.indexOf(url);
-      if (!url || offset < 0) continue;
-      matches.push({
-        start: match.index,
-        url,
-        after: match.index + offset + url.length,
-      });
-    }
+    const matches = findTextLinks(text);
     if (!matches.length) continue;
     const fragment = document.createDocumentFragment();
     let last = 0;
@@ -7257,7 +7304,7 @@ function linkifyElement(root) {
         text: match.url,
         onclick: (event) => event.stopPropagation(),
       }));
-      last = match.after;
+      last = match.end;
     }
     if (last < text.length) fragment.append(document.createTextNode(text.slice(last)));
     node.replaceWith(fragment);
@@ -7392,10 +7439,8 @@ function syncLinkChipOverflow(row) {
 function noteParts(value) {
   const text = String(value || '');
   const links = [];
-  for (const match of text.matchAll(URL_PATTERN)) {
-    const url = cleanUrl(match[0]);
-    if (!url) continue;
-    const href = toHref(url);
+  for (const match of findTextLinks(text)) {
+    const href = toHref(match.url);
     if (!links.includes(href)) links.push(href);
   }
   return { text: text.trim(), links };
@@ -8421,40 +8466,201 @@ function openStatusMenu(reminder, anchor, mode) {
   }
 }
 
+// Keep every local copy of a reminder in step: the main list, both search
+// groups, and the per-list counters the sidebar/progress ring read from.
+function moveSearchReminder(item, completed, completedAt) {
+  if (!state.search || !item) return;
+  if (!state.searchTotals) {
+    state.searchTotals = {
+      open: (state.searchOpen || []).length,
+      completed: (state.searchCompleted || []).length,
+      notes: (state.searchNotes || []).length,
+      docs: (state.searchDocs || []).length,
+    };
+  }
+  const totals = state.searchTotals;
+  if (completed) {
+    const index = state.searchOpen.findIndex((entry) => entry.id === item.id);
+    if (index === -1) return;
+    const [entry] = state.searchOpen.splice(index, 1);
+    entry.completed = true;
+    entry.completed_at = completedAt;
+    if (!state.searchCompleted.some((row) => row.id === item.id)) state.searchCompleted.unshift(entry);
+    totals.open = Math.max(0, (totals.open || 0) - 1);
+    totals.completed = (totals.completed || 0) + 1;
+    return;
+  }
+  const index = state.searchCompleted.findIndex((entry) => entry.id === item.id);
+  if (index === -1) return;
+  const [entry] = state.searchCompleted.splice(index, 1);
+  entry.completed = false;
+  entry.completed_at = null;
+  if (!state.searchOpen.some((row) => row.id === item.id)) state.searchOpen.unshift(entry);
+  totals.completed = Math.max(0, (totals.completed || 0) - 1);
+  totals.open = (totals.open || 0) + 1;
+}
+
+function updateLocalCompletion(id, completed, completedAt, inProgressAt = null) {
+  const current = findReminder(id);
+  if (!current) return false;
+  const wasCompleted = Boolean(current.completed);
+  const previousCompletedAt = current.completed_at || null;
+  const list = state.lists.find((item) => item.id === current.list_id);
+  const apply = (item) => {
+    if (!item || item.id !== id) return;
+    item.completed = Boolean(completed);
+    item.completed_at = completed ? completedAt : null;
+    if (completed) item.in_progress_at = null;
+    else item.in_progress_at = inProgressAt;
+  };
+  state.reminders.forEach(apply);
+  (state.searchOpen || []).forEach(apply);
+  (state.searchCompleted || []).forEach(apply);
+
+  // Un-completing a search-only history row turns it back into a live item.
+  if (!completed && !state.reminders.some((item) => item.id === id)) {
+    state.reminders.push({
+      ...current,
+      completed: false,
+      completed_at: null,
+      in_progress_at: inProgressAt,
+    });
+  }
+
+  if (wasCompleted !== Boolean(completed) && list) {
+    if (completed) {
+      list.count = Math.max(0, (list.count || 0) - 1);
+      list.done_count = (list.done_count || 0) + 1;
+      list.done_count_30d = (list.done_count_30d || 0) + 1;
+    } else {
+      list.count = (list.count || 0) + 1;
+      list.done_count = Math.max(0, (list.done_count || 0) - 1);
+      const finished = previousCompletedAt ? new Date(previousCompletedAt).getTime() : NaN;
+      if (Number.isFinite(finished) && finished >= Date.now() - 30 * 24 * 60 * 60 * 1000) {
+        list.done_count_30d = Math.max(0, (list.done_count_30d || 0) - 1);
+      }
+    }
+    moveSearchReminder(current, Boolean(completed), completedAt);
+  }
+  // Invalidate any /api/state request that started before this local edit.
+  stateLocalVersion += 1;
+  return true;
+}
+
+function ensureLocalCompleted(id, completed, completedAt) {
+  const item = findReminder(id);
+  if (!item || Boolean(item.completed) === Boolean(completed)) return false;
+  return updateLocalCompletion(id, completed, completedAt);
+}
+
+function mergeCompletionResult(id, result) {
+  if (!result) return false;
+  // Any /api/state GET that started before this confirmation may predate the
+  // PATCH, so make loadState discard it.
+  stateLocalVersion += 1;
+  const patch = {};
+  if (result.reminder && result.reminder.id === id) Object.assign(patch, result.reminder);
+  if (Number.isFinite(result.revision)) patch.revision = result.revision;
+  // A recurring series stays open and moves to the date the server picked.
+  if (result.advanced && result.nextDue) {
+    Object.assign(patch, {
+      due_at: result.nextDue,
+      completed: false,
+      completed_at: null,
+      in_progress_at: null,
+      notified_at: null,
+      last_push_at: null,
+      push_count: 0,
+      snoozed_until: null,
+    });
+  }
+  if (!Object.keys(patch).length) return false;
+  const apply = (item) => {
+    if (item && item.id === id) Object.assign(item, patch);
+  };
+  state.reminders.forEach(apply);
+  (state.searchOpen || []).forEach(apply);
+  (state.searchCompleted || []).forEach(apply);
+  return true;
+}
+
+function completionToast(result) {
+  if (result && result.advanced && result.nextDue) {
+    const next = new Date(result.nextDue);
+    toast(`Done — next: ${next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`);
+  } else if (result && result.alreadyDone) {
+    toast('Already recorded for this date — move the date to a new day to advance');
+  }
+}
+
 async function toggleCompleted(reminder, row) {
-  // Optimistic feedback only: the check fills/unfills while the request is
-  // already in flight. A failure re-renders the row's real state.
   if (completingInFlight.has(reminder.id)) return;
+  const id = reminder.id;
+  const current = findReminder(id) || reminder;
+  const wasCompleted = Boolean(current.completed);
+  const previousCompletedAt = current.completed_at || null;
+  const previousInProgressAt = current.in_progress_at || null;
+  const next = !wasCompleted;
   const inFlight = {
-    mode: reminder.completed ? 'uncompleting' : 'completing',
+    mode: wasCompleted ? 'uncompleting' : 'completing',
     settled: false,
   };
-  completingInFlight.set(reminder.id, inFlight);
-  if (row) row.classList.add(inFlight.mode);
+  completingInFlight.set(id, inFlight);
+
+  // Recurring series are advanced by the server, so they keep the circle fill
+  // while the PATCH runs, then repaint with the next date and reconcile.
+  if (isRecurringReminder(current)) {
+    if (row) row.classList.add(inFlight.mode);
+    try {
+      const result = await api('/api/reminders/' + id, {
+        method: 'PATCH',
+        body: { completed: next },
+      });
+      mergeCompletionResult(id, result);
+      inFlight.settled = true;
+      requestRowAnimation(0.72);
+      render();
+      await loadState();
+      render();
+      completionToast(result);
+    } catch (err) {
+      completingInFlight.delete(id);
+      $$(`.reminder[data-reminder-id="${id}"]`).forEach((node) => {
+        node.classList.remove('completing', 'uncompleting');
+      });
+      toast(err.message);
+    } finally {
+      completingInFlight.delete(id);
+    }
+    return;
+  }
+
+  // One-off items move immediately; the network confirms in the background.
+  const localCompletedAt = next ? new Date().toISOString() : null;
+  updateLocalCompletion(id, next, localCompletedAt);
+  requestRowAnimation(0.72);
+  render();
   try {
-    const result = await api('/api/reminders/' + reminder.id, {
+    const result = await api('/api/reminders/' + id, {
       method: 'PATCH',
-      body: { completed: !reminder.completed },
+      body: { completed: next },
     });
-    await loadState();
-    if (state.search) await runSearch(state.search);
     inFlight.settled = true;
+    const merged = mergeCompletionResult(id, result);
+    // A state reload that started between the tap and this response could
+    // still hold the pre-PATCH row; put the confirmed state back if so.
+    const corrected = ensureLocalCompleted(id, next, localCompletedAt);
+    if (merged || corrected) render();
+  } catch (err) {
+    // Drop the in-flight marker before repainting, or the row would rebuild
+    // with the old "completing" preview class on top of its restored state.
+    completingInFlight.delete(id);
+    updateLocalCompletion(id, wasCompleted, previousCompletedAt, previousInProgressAt);
     requestRowAnimation(0.72);
     render();
-    if (result && result.advanced && result.nextDue) {
-      const next = new Date(result.nextDue);
-      toast(`Done — next: ${next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`);
-    } else if (result && result.alreadyDone) {
-      toast('Already recorded for this date — move the date to a new day to advance');
-    }
-  } catch (err) {
-    completingInFlight.delete(reminder.id);
-    $$(`.reminder[data-reminder-id="${reminder.id}"]`).forEach((node) => {
-      node.classList.remove('completing', 'uncompleting');
-    });
     toast(err.message);
   } finally {
-    completingInFlight.delete(reminder.id);
+    completingInFlight.delete(id);
   }
 }
 
