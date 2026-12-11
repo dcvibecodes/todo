@@ -5187,6 +5187,9 @@ function noteRow(note, options = {}) {
         resetSwipe(row);
         return;
       }
+      // Only the header (title + meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const noteEl = row.querySelector('.reminder-notes');
       if (noteEl) toggleNoteForRow(row, noteEl);
@@ -8000,6 +8003,9 @@ function reminderRow(reminder, options = {}) {
         resetSwipe(row);
         return;
       }
+      // Only the header (title + meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const note = row.querySelector('.reminder-notes');
       if (!note) return;
@@ -12104,6 +12110,7 @@ function escapeBack() {
     closeSearchOverlay(true);
     return true;
   }
+  if (expandedNoteId) { collapseExpandedNote(); return true; }
   if (state.selection.active) { exitSelection(); return true; }
   if (!isSplitLayout() && document.body.dataset.screen === 'detail') { go('home'); return true; }
   return false;
