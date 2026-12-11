@@ -5188,11 +5188,10 @@ function noteRow(note, options = {}) {
         return;
       }
       // Only the header (title/meta) toggles the note; body clicks are for
-      // reading and selecting text.
+      // reading and selecting text. Every card header responds: a card with
+      // nothing to expand still grows to the reader size.
       if (!event.target.closest('.reminder-title, .reminder-meta')) return;
-      if (!row.classList.contains('has-long-note')) return;
-      const noteEl = row.querySelector('.reminder-notes');
-      if (noteEl) toggleNoteForRow(row, noteEl);
+      toggleNoteForRow(row);
     },
     content: [body],
   });
@@ -7546,14 +7545,11 @@ async function rescheduleRow(reminder, date) {
 let expandedNoteId = null;
 let lastNoteScrollAt = 0;
 
-function noteForId(id) {
+function cardForId(id) {
   let fallback = null;
   for (const row of $$(`.reminder[data-reminder-id="${id}"]`)) {
-    const note = row.querySelector('.reminder-notes');
-    if (!note) continue;
-    const found = { row, note };
-    if (row.getClientRects().length) return found;
-    fallback = fallback || found;
+    if (row.getClientRects().length) return row;
+    fallback = fallback || row;
   }
   return fallback;
 }
@@ -7634,22 +7630,56 @@ function animateNote(note, expand, onDone) {
   anim.oncancel = cleanup;
 }
 
-function collapseExpandedNote() {
-  if (!expandedNoteId) return;
-  const found = noteForId(expandedNoteId);
-  expandedNoteId = null;
-  if (found) animateNote(found.note, false);
+// Grows a card that has no readable note body: only the title changes size,
+// matching the title growth of an expanding note card.
+function animateTitleOnly(row, expand, onDone) {
+  const title = row ? row.querySelector('.reminder-title') : null;
+  if (!title) { if (onDone) onDone(); return; }
+  title.getAnimations().forEach((animation) => animation.cancel());
+  const from = getComputedStyle(title).fontSize;
+  row.classList.toggle('is-note-expanded', expand);
+  const to = getComputedStyle(title).fontSize;
+  if (MOTION_REDUCED.matches || from === to) {
+    if (onDone) onDone();
+    return;
+  }
+  const animate = title.animate(
+    [{ fontSize: from }, { fontSize: to }],
+    { duration: 200, easing: 'ease-out' },
+  );
+  animate.onfinish = () => { if (onDone) onDone(); };
 }
 
-function toggleNoteForRow(row, note) {
+function collapseExpandedNote() {
+  if (!expandedNoteId) return;
+  const row = cardForId(expandedNoteId);
+  expandedNoteId = null;
+  if (!row) return;
+  const note = row.querySelector('.reminder-notes');
+  if (note && note.textContent.trim()) animateNote(note, false);
+  else animateTitleOnly(row, false);
+}
+
+// One toggle for every card. A readable note expands and grows; a card with no
+// note body (title-only, empty, or links only) just grows its title, so the
+// reader-size half still works when there is nothing to reveal.
+function toggleNoteForRow(row) {
+  if (!row) return;
   const id = row.dataset.reminderId;
+  const note = row.querySelector('.reminder-notes');
+  const hasNoteText = Boolean(note && note.textContent.trim());
+  const collapse = () => {
+    if (hasNoteText) animateNote(note, false, () => ensureNoteRowVisible(row));
+    else animateTitleOnly(row, false, () => ensureNoteRowVisible(row));
+  };
   if (expandedNoteId === id) {
     expandedNoteId = null;
-    animateNote(note, false, () => ensureNoteRowVisible(row));
+    collapse();
   } else {
     if (expandedNoteId) collapseExpandedNote();
     expandedNoteId = id;
-    animateNote(note, true, () => ensureNoteRowVisible(row));
+    if (hasNoteText) animateNote(note, true, () => ensureNoteRowVisible(row));
+    else animateTitleOnly(row, true, () => ensureNoteRowVisible(row));
   }
 }
 
@@ -7666,10 +7696,16 @@ function syncNoteExpanders() {
       note.style.height = '';
       note.style.overflow = '';
     }
-    const hasText = Boolean(note.textContent.trim());
-    row.classList.toggle('has-long-note', hasText);
     syncLinkChipOverflow(row);
-    if (hasText && expanded) expandedSeen = true;
+    if (expanded) expandedSeen = true;
+  }
+  // Rows with no note element (title-only, empty, links-only) keep the grown
+  // title across re-renders too.
+  for (const row of $$('.reminder')) {
+    if (!row.dataset.reminderId || row.querySelector('.reminder-notes')) continue;
+    const expanded = expandedNoteId === row.dataset.reminderId;
+    row.classList.toggle('is-note-expanded', expanded);
+    if (expanded) expandedSeen = true;
   }
   if (expandedNoteId && !expandedSeen) expandedNoteId = null;
 }
@@ -8002,12 +8038,10 @@ function reminderRow(reminder, options = {}) {
         return;
       }
       // Only the header (title/meta) toggles the note; body clicks are for
-      // reading and selecting text.
+      // reading and selecting text. Every card header responds: a card with
+      // nothing to expand still grows to the reader size.
       if (!event.target.closest('.reminder-title, .reminder-meta')) return;
-      if (!row.classList.contains('has-long-note')) return;
-      const note = row.querySelector('.reminder-notes');
-      if (!note) return;
-      toggleNoteForRow(row, note);
+      toggleNoteForRow(row);
     },
   }, [content]);
   if (!dayPreview) {

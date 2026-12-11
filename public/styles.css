@@ -1550,10 +1550,10 @@ body.flipping .reminder-group { overflow: visible; }
 
 .reminder:hover .swipe-content { background: var(--elev); }
 
-/* Only the expandable header is clickable, so only it gets the hand cursor.
-   The body keeps the normal text cursor for selecting and copying. */
-.reminder.has-long-note .reminder-title,
-.reminder.has-long-note .reminder-meta { cursor: pointer; }
+/* Every card header is a control: it expands a long note and/or grows the
+   text to the reader size, even when there is nothing to expand. */
+.reminder .reminder-title,
+.reminder .reminder-meta { cursor: pointer; }
 
 .check {
   position: relative;
