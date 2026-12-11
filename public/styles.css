@@ -2023,7 +2023,9 @@ html.deleting-row #content { overflow-anchor: none; }
   display: none;
   position: absolute;
   top: 0.15em;
-  right: 0;
+  /* Centred over the last card-action button: the 30px buttons carry 15px
+     glyphs, so their centre sits 7.5px in from the content edge. */
+  right: calc((30px - 15px) / 2);
   width: 15px;
   height: 15px;
   color: var(--text-3);
