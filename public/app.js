@@ -5187,6 +5187,9 @@ function noteRow(note, options = {}) {
         resetSwipe(row);
         return;
       }
+      // Only the header (title/meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const noteEl = row.querySelector('.reminder-notes');
       if (noteEl) toggleNoteForRow(row, noteEl);
@@ -7750,10 +7753,8 @@ function reminderRow(reminder, options = {}) {
       }));
     }
   }
-  body.append(
-    el('div', { class: 'reminder-title', text: reminder.title }),
-    meta,
-  );
+  const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
+  body.append(reminderTitle, meta);
   if (reminder.notes) {
     const parts = noteParts(reminder.notes);
     if (parts.text) {
@@ -8000,6 +8001,9 @@ function reminderRow(reminder, options = {}) {
         resetSwipe(row);
         return;
       }
+      // Only the header (title/meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const note = row.querySelector('.reminder-notes');
       if (!note) return;
@@ -12104,6 +12108,7 @@ function escapeBack() {
     closeSearchOverlay(true);
     return true;
   }
+  if (expandedNoteId) { collapseExpandedNote(); return true; }
   if (state.selection.active) { exitSelection(); return true; }
   if (!isSplitLayout() && document.body.dataset.screen === 'detail') { go('home'); return true; }
   return false;
@@ -12564,6 +12569,10 @@ function pasteTextHtml(text) {
     .replace(/'/g, '&#39;')
     .replace(/\n/g, '<br>');
 }
+function pasteClipboardHtml(html) {
+  if (window.WorkspacePasteText) return window.WorkspacePasteText.sanitizeClipboardHtml(html);
+  return '';
+}
 function insertHtmlAtSelection(html) {
   if (document.execCommand('insertHTML', false, html)) return;
   const selection = window.getSelection();
@@ -12597,7 +12606,15 @@ function insertPlainClipboardText(event) {
   insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
 }
 $('#n-body').addEventListener('paste', (event) => {
-  insertPlainClipboardText(event);
+  event.preventDefault();
+  const data = event.clipboardData;
+  const html = data ? data.getData('text/html') : '';
+  const safe = html ? pasteClipboardHtml(html) : '';
+  // The note body stores rich HTML, so keep the source formatting. Clipboard
+  // payloads the allowlist cannot keep (an image, say) fall back to the old
+  // plain-text path instead of pasting nothing.
+  if (safe) insertHtmlAtSelection(safe);
+  else insertPlainTextAsBlocks(data ? data.getData('text/plain') : '');
   requestAnimationFrame(updateNoteFormatState);
 });
 $('#e-notes').addEventListener('paste', insertPlainClipboardText);
