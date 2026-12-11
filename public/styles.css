@@ -2275,11 +2275,29 @@ html body .reminder.is-note-expanded .reminder-title {
 
 /* Day Peek sits inside the resizable sidebar, which can be narrower than the
    desktop card's 220px text column. Keep those rows in the stacked layout so
-   the preview card never overflows and gets clipped at the minimum width. */
+   the preview card never overflows and gets clipped at the minimum width.
+   `align-items: stretch` undoes the desktop grid's `align-items: start`, so
+   every row fills the card width instead of sizing to its content. */
 .day-card .reminder-body {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 3px;
+}
+
+/* Compact density clamps card titles to one ellipsised line, but inside the
+   narrow sidebar that clamp overflows the card and gets hard-clipped. Let
+   Day Peek titles and meta wrap there instead of truncating. */
+[data-density="compact"] .day-card .reminder-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+[data-density="compact"] .day-card .reminder-meta {
+  flex-wrap: wrap;
+  overflow: visible;
+  white-space: normal;
 }
 
 .snooze-hours { display: inline-flex; gap: 8px; }
