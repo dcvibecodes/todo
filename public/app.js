@@ -5091,9 +5091,9 @@ function decorateCodeBlocks(root) {
   }
 }
 
-// A small chevron in the header's top-right corner marks where a long note
-// expands. It is decorative: pointer-events stay on the title itself, and CSS
-// only shows it while the row carries .has-long-note.
+// A small chevron in the card's top-right corner marks where a long note
+// expands. It is part of the header click target; CSS only shows it while the
+// row carries .has-long-note.
 function noteExpandChevron() {
   return el('span', { class: 'note-expand-chevron', 'aria-hidden': 'true', html: ICON('chevron', 'ic') });
 }
@@ -5102,10 +5102,8 @@ function noteRow(note, options = {}) {
   const folder = listById(note.folder_id);
   const attachments = attachmentsFor('note', note.id);
   const noteNumber = note.item_number != null ? note.item_number : note.id;
-  const title = el('div', { class: 'reminder-title', text: note.title });
-  title.append(noteExpandChevron());
   const body = el('div', { class: 'reminder-body' }, [
-    title,
+    el('div', { class: 'reminder-title', text: note.title }),
     el('div', { class: 'reminder-meta' }, [
       options.showFolder && folder
         ? el('span', { class: 'meta-list', style: { '--c': colorVar(folder.color) } }, [
@@ -5144,6 +5142,7 @@ function noteRow(note, options = {}) {
   ]);
   const extras = attachmentExtras(attachments);
   if (extras) body.append(extras);
+  body.append(noteExpandChevron());
   const copy = el('button', {
     type: 'button',
     class: 'row-copy',
@@ -5196,9 +5195,9 @@ function noteRow(note, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title + meta) toggles the note; body clicks are for
-      // reading and selecting text.
-      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      // Only the header (title/meta) and its chevron toggle the note; body
+      // clicks are for reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta, .note-expand-chevron')) return;
       if (!row.classList.contains('has-long-note')) return;
       const noteEl = row.querySelector('.reminder-notes');
       if (noteEl) toggleNoteForRow(row, noteEl);
@@ -7763,8 +7762,8 @@ function reminderRow(reminder, options = {}) {
     }
   }
   const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
-  reminderTitle.append(noteExpandChevron());
   body.append(reminderTitle, meta);
+  body.append(noteExpandChevron());
   if (reminder.notes) {
     const parts = noteParts(reminder.notes);
     if (parts.text) {
@@ -8014,9 +8013,9 @@ function reminderRow(reminder, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title + meta) toggles the note; body clicks are for
-      // reading and selecting text.
-      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      // Only the header (title/meta) and its chevron toggle the note; body
+      // clicks are for reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta, .note-expand-chevron')) return;
       if (!row.classList.contains('has-long-note')) return;
       const note = row.querySelector('.reminder-notes');
       if (!note) return;

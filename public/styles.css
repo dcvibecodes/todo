@@ -2007,10 +2007,9 @@ html.deleting-row #content { overflow-anchor: none; }
 }
 .reminder.uncompleting .check .ic { opacity: 0; }
 
-.reminder-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.reminder-body { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 
 .reminder-title {
-  position: relative;
   font-size: 0.96875rem;
   font-weight: 550;
   line-height: 1.35;
@@ -2018,7 +2017,8 @@ html.deleting-row #content { overflow-anchor: none; }
 }
 
 /* Down chevron when a long note can expand, turned up while it is open. It is
-   the visual cue that the header row itself is the control. */
+   the visual cue that the header row itself is the control. Anchored to the
+   card body so it stays at the card's right edge in every layout. */
 .note-expand-chevron {
   display: none;
   position: absolute;
@@ -2029,7 +2029,7 @@ html.deleting-row #content { overflow-anchor: none; }
   width: 15px;
   height: 15px;
   color: var(--text-3);
-  pointer-events: none;
+  cursor: pointer;
 }
 .note-expand-chevron .ic {
   width: 15px;
@@ -2039,20 +2039,11 @@ html.deleting-row #content { overflow-anchor: none; }
 }
 .reminder.has-long-note .note-expand-chevron { display: block; }
 .reminder.has-long-note .reminder-title { padding-right: 22px; }
+/* Desktop puts Snooze/Reschedule in the card's right column; drop that stack
+   below the chevron so the two never overlap. */
+.reminder.has-long-note .reminder-body.has-action-stack .row-action-stack { padding-top: 20px; }
 .reminder:hover .note-expand-chevron { color: var(--text-2); }
 .reminder.is-note-expanded .note-expand-chevron .ic { transform: rotate(-90deg); }
-
-/* On desktop the card body becomes a two-column grid (text + contextual
-   actions) with a 20px column gap. When there is no action stack, the title
-   column still ends 20px short of the card edge, so nudge the chevron back
-   out over the action-row icon. Cards with a Snooze/Reschedule stack keep it
-   at the text edge so it never overlaps those controls, and Day Peek rows
-   (flex, no action row) are excluded. */
-@media (min-width: 769px) {
-  .reminder:not([data-day-preview]) .reminder-body:not(.has-action-stack) .note-expand-chevron {
-    right: calc((30px - 15px) / 2 - 20px);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .note-expand-chevron .ic { transition: none; }
