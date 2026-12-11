@@ -5091,13 +5091,6 @@ function decorateCodeBlocks(root) {
   }
 }
 
-// A small chevron in the card's top-right corner marks where a long note
-// expands. It is part of the header click target; CSS only shows it while the
-// row carries .has-long-note.
-function noteExpandChevron() {
-  return el('span', { class: 'note-expand-chevron', 'aria-hidden': 'true', html: ICON('chevron', 'ic') });
-}
-
 function noteRow(note, options = {}) {
   const folder = listById(note.folder_id);
   const attachments = attachmentsFor('note', note.id);
@@ -5142,7 +5135,6 @@ function noteRow(note, options = {}) {
   ]);
   const extras = attachmentExtras(attachments);
   if (extras) body.append(extras);
-  body.append(noteExpandChevron());
   const copy = el('button', {
     type: 'button',
     class: 'row-copy',
@@ -5195,9 +5187,9 @@ function noteRow(note, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title/meta) and its chevron toggle the note; body
-      // clicks are for reading and selecting text.
-      if (!event.target.closest('.reminder-title, .reminder-meta, .note-expand-chevron')) return;
+      // Only the header (title/meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const noteEl = row.querySelector('.reminder-notes');
       if (noteEl) toggleNoteForRow(row, noteEl);
@@ -7763,7 +7755,6 @@ function reminderRow(reminder, options = {}) {
   }
   const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
   body.append(reminderTitle, meta);
-  body.append(noteExpandChevron());
   if (reminder.notes) {
     const parts = noteParts(reminder.notes);
     if (parts.text) {
@@ -7872,10 +7863,7 @@ function reminderRow(reminder, options = {}) {
         ...actions,
       ]));
     }
-    if (actionGroups.length) {
-      body.classList.add('has-action-stack');
-      body.append(el('div', { class: 'row-action-stack' }, actionGroups));
-    }
+    if (actionGroups.length) body.append(el('div', { class: 'row-action-stack' }, actionGroups));
   }
 
   const pendingProgress = progressInFlight.get(reminder.id);
@@ -8013,9 +8001,9 @@ function reminderRow(reminder, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title/meta) and its chevron toggle the note; body
-      // clicks are for reading and selecting text.
-      if (!event.target.closest('.reminder-title, .reminder-meta, .note-expand-chevron')) return;
+      // Only the header (title/meta) toggles the note; body clicks are for
+      // reading and selecting text.
+      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
       if (!row.classList.contains('has-long-note')) return;
       const note = row.querySelector('.reminder-notes');
       if (!note) return;
