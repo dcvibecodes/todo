@@ -12564,6 +12564,10 @@ function pasteTextHtml(text) {
     .replace(/'/g, '&#39;')
     .replace(/\n/g, '<br>');
 }
+function pasteClipboardHtml(html) {
+  if (window.WorkspacePasteText) return window.WorkspacePasteText.sanitizeClipboardHtml(html);
+  return '';
+}
 function insertHtmlAtSelection(html) {
   if (document.execCommand('insertHTML', false, html)) return;
   const selection = window.getSelection();
@@ -12597,7 +12601,15 @@ function insertPlainClipboardText(event) {
   insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
 }
 $('#n-body').addEventListener('paste', (event) => {
-  insertPlainClipboardText(event);
+  event.preventDefault();
+  const data = event.clipboardData;
+  const html = data ? data.getData('text/html') : '';
+  const safe = html ? pasteClipboardHtml(html) : '';
+  // The note body stores rich HTML, so keep the source formatting. Clipboard
+  // payloads the allowlist cannot keep (an image, say) fall back to the old
+  // plain-text path instead of pasting nothing.
+  if (safe) insertHtmlAtSelection(safe);
+  else insertPlainTextAsBlocks(data ? data.getData('text/plain') : '');
   requestAnimationFrame(updateNoteFormatState);
 });
 $('#e-notes').addEventListener('paste', insertPlainClipboardText);
