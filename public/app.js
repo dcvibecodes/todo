@@ -5091,12 +5091,21 @@ function decorateCodeBlocks(root) {
   }
 }
 
+// A small chevron in the header's top-right corner marks where a long note
+// expands. It is decorative: pointer-events stay on the title itself, and CSS
+// only shows it while the row carries .has-long-note.
+function noteExpandChevron() {
+  return el('span', { class: 'note-expand-chevron', 'aria-hidden': 'true', html: ICON('chevron', 'ic') });
+}
+
 function noteRow(note, options = {}) {
   const folder = listById(note.folder_id);
   const attachments = attachmentsFor('note', note.id);
   const noteNumber = note.item_number != null ? note.item_number : note.id;
+  const title = el('div', { class: 'reminder-title', text: note.title });
+  title.append(noteExpandChevron());
   const body = el('div', { class: 'reminder-body' }, [
-    el('div', { class: 'reminder-title', text: note.title }),
+    title,
     el('div', { class: 'reminder-meta' }, [
       options.showFolder && folder
         ? el('span', { class: 'meta-list', style: { '--c': colorVar(folder.color) } }, [
@@ -7753,10 +7762,9 @@ function reminderRow(reminder, options = {}) {
       }));
     }
   }
-  body.append(
-    el('div', { class: 'reminder-title', text: reminder.title }),
-    meta,
-  );
+  const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
+  reminderTitle.append(noteExpandChevron());
+  body.append(reminderTitle, meta);
   if (reminder.notes) {
     const parts = noteParts(reminder.notes);
     if (parts.text) {
