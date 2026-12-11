@@ -1480,6 +1480,10 @@ body.flipping .reminder-group { overflow: visible; }
   background: var(--surface);
   cursor: default;
   touch-action: pan-y;
+  /* Feed the status circle's vertical centring: the current title size and the
+     current (density/device) circle size. */
+  --check-size: 19.2px;
+  --card-title-size: 0.96875rem;
 }
 
 .reminder:last-child { border-bottom: 0; }
@@ -1558,9 +1562,10 @@ body.flipping .reminder-group { overflow: visible; }
 .check {
   position: relative;
   flex: none;
-  width: 19.2px;
-  height: 19.2px;
-  margin-top: 1px;
+  width: var(--check-size);
+  height: var(--check-size);
+  /* Centre the circle on the title's first line at any reader size. */
+  margin-top: calc((1.35 * var(--card-title-size) - var(--check-size)) / 2);
   padding: 0;
   border: 1.5px solid var(--text-3);
   border-radius: 50%;
@@ -2116,6 +2121,7 @@ html.deleting-row #content { overflow-anchor: none; }
 .reminder-notes.is-expanded .reminder-note-full { display: block; }
 
 html body .reminder-notes.is-expanded { font-size: min(var(--card-body-size), 19.2px); }
+html body .reminder.is-note-expanded { --card-title-size: min(calc(var(--card-body-size) + 2px), 21.2px); }
 html body .reminder.is-note-expanded .reminder-title {
   font-size: min(calc(var(--card-body-size) + 2px), 21.2px);
 }
@@ -3774,7 +3780,7 @@ body.sheet-open .sidebar {
 }
 [data-density="compact"] .reminder-links .link-chip { flex: 0 0 auto; }
 [data-density="compact"] .note-row .reminder-note-preview .note-md-heading { line-height: calc(0.75rem * 1.4); }
-[data-density="compact"] .check { width: 16px; height: 16px; }
+[data-density="compact"] .reminder { --check-size: 16px; --card-title-size: 0.90625rem; }
 [data-density="compact"] .check .ic { width: 9px; height: 9px; }
 [data-density="compact"] .content { padding-top: 10px; }
 [data-density="compact"] .group-title { margin-top: 14px; }
@@ -3964,7 +3970,7 @@ body.sheet-open .sidebar {
   .icon-btn::after { inset: -2px; }
   .icon-btn.small { width: 36px; height: 36px; }
   .icon-btn.small::after { inset: -4px; }
-  .check { width: 22.4px; height: 22.4px; }
+  .reminder { --check-size: 22.4px; }
   .check::after { inset: -11px; }
   .back-btn { min-height: var(--control-height-touch); padding: 10px 8px 10px 0; }
   .back-btn::after { inset: 0 -6px; }
