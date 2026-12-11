@@ -7873,7 +7873,10 @@ function reminderRow(reminder, options = {}) {
         ...actions,
       ]));
     }
-    if (actionGroups.length) body.append(el('div', { class: 'row-action-stack' }, actionGroups));
+    if (actionGroups.length) {
+      body.classList.add('has-action-stack');
+      body.append(el('div', { class: 'row-action-stack' }, actionGroups));
+    }
   }
 
   const pendingProgress = progressInFlight.get(reminder.id);

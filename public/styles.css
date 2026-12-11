@@ -2042,6 +2042,18 @@ html.deleting-row #content { overflow-anchor: none; }
 .reminder:hover .note-expand-chevron { color: var(--text-2); }
 .reminder.is-note-expanded .note-expand-chevron .ic { transform: rotate(-90deg); }
 
+/* On desktop the card body becomes a two-column grid (text + contextual
+   actions) with a 20px column gap. When there is no action stack, the title
+   column still ends 20px short of the card edge, so nudge the chevron back
+   out over the action-row icon. Cards with a Snooze/Reschedule stack keep it
+   at the text edge so it never overlaps those controls, and Day Peek rows
+   (flex, no action row) are excluded. */
+@media (min-width: 769px) {
+  .reminder:not([data-day-preview]) .reminder-body:not(.has-action-stack) .note-expand-chevron {
+    right: calc((30px - 15px) / 2 - 20px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .note-expand-chevron .ic { transition: none; }
 }
