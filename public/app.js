@@ -3971,8 +3971,14 @@ function renderSidebar() {
     const pct = total ? Math.round((done / total) * 100) : 0;
     const doneTitle = `${open} open \u00b7 ${done} done${progressRange === '30d' ? ' in the last 30 days' : ''}`;
     let dot = el('span', { class: 'list-dot' });
-    if (progressMode === 'ring' && total > 0) {
-      dot = el('span', { class: 'list-ring', style: { '--p': String(pct) }, title: doneTitle }, [dot]);
+    if (progressMode === 'ring') {
+      // Keep the 22px ring slot even for an empty folder so its dot shares the
+      // same centre axis as every other row; only the ring chrome is hidden.
+      dot = el('span', {
+        class: 'list-ring' + (total ? '' : ' is-empty'),
+        style: { '--p': String(pct) },
+        title: total ? doneTitle : null,
+      }, [dot]);
     }
     const row = el('button', {
       class: 'list-row' + (listViewActive(list) ? ' active' : ''),

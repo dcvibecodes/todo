@@ -968,6 +968,10 @@ body.gate-open {
   mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
 }
 
+/* Empty folders still get the 22px slot so their dot stays on the same
+   centre axis; only the progress ring itself is hidden. */
+.list-ring.is-empty::before { display: none; }
+
 .list-ring .list-dot {
   position: relative;
   width: 14px;
