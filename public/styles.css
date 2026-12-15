@@ -3789,6 +3789,38 @@ body.sheet-open .sidebar {
 [data-density="compact"] .content { padding-top: 10px; }
 [data-density="compact"] .group-title { margin-top: 14px; }
 
+/* ---------- Title Only density (opt-in) ---------- */
+/* Same row metrics as Compact (data-density stays compact), with everything
+   under the title held back until the card is opened from its title. The
+   checkbox, the due line above the title and the title itself are the whole
+   collapsed card; opening it is the existing note expansion, so the card
+   returns to its full Comfortable shape. */
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-meta,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .note-wrap,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-notes,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-links,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .attachment-extras,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .row-action-stack,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
+  display: none;
+}
+/* The opened card shows its whole title: the one-line clamp is only for the
+   collapsed row, where the title is all there is to read. */
+[data-card-layout="title-only"] .reminder.is-note-expanded .reminder-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+/* Doc cards open their own sheet rather than expanding, so their details stay
+   behind the title at every size. */
+[data-card-layout="title-only"] .doc-row .doc-folder,
+[data-card-layout="title-only"] .doc-row .doc-description,
+[data-card-layout="title-only"] .doc-row .meta-tail,
+[data-card-layout="title-only"] .doc-row .doc-side {
+  display: none;
+}
+
 @media (max-width: 899px) {
 
   .sidebar {

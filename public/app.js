@@ -134,6 +134,8 @@ function repeatLabel(rule) {
 
 
 const DENSITY_KEY = 'todo-density';
+const DENSITY_MODES = ['comfortable', 'compact', 'title-only'];
+const DENSITY_LABELS = { comfortable: 'Comfortable', compact: 'Compact', 'title-only': 'Title Only' };
 const LIST_PROGRESS_KEY = 'todo.listProgress';
 const LIST_PROGRESS_RANGE_KEY = 'todo.listProgressRange';
 const LIST_PROGRESS_SYNCED_KEY = 'todo.listProgressSynced';
@@ -277,26 +279,35 @@ function runViewTransition(update) {
   }
 }
 
+// Stored density, normalised: anything unrecognised reads as Comfortable.
+function densityMode() {
+  const stored = localStorage.getItem(DENSITY_KEY);
+  return DENSITY_MODES.includes(stored) ? stored : 'comfortable';
+}
+
 function applyDensity(animate = false) {
   const update = () => {
-    const density = localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
-    document.documentElement.dataset.density = density;
+    const density = densityMode();
+    // Title Only keeps Compact's row metrics and adds the header-only rule on
+    // top, so `data-density` stays the two-value row metric it has always been
+    // and `data-card-layout` names the extra state.
+    document.documentElement.dataset.density = density === 'comfortable' ? 'comfortable' : 'compact';
+    document.documentElement.dataset.cardLayout = density === 'title-only' ? 'title-only' : '';
     if (document.readyState !== 'loading') syncNoteExpanders();
   };
   if (animate) runViewTransition(update);
   else update();
-  return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
+  return densityMode();
 }
 
 function toggleDensity() {
-  const current = localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
-  const next = current === 'compact' ? 'comfortable' : 'compact';
+  const next = DENSITY_MODES[(DENSITY_MODES.indexOf(densityMode()) + 1) % DENSITY_MODES.length];
   localStorage.setItem(DENSITY_KEY, next);
   applyDensity(true);
   const select = $('#set-density');
   if (select) select.value = next;
   if (settingsSnapshot) updateSettingsDirty();
-  toast(`${next === 'compact' ? 'Compact' : 'Comfortable'} density`);
+  toast(`${DENSITY_LABELS[next]} density`);
 }
 
 function updateBadge() {
@@ -11091,7 +11102,7 @@ let settingsSaving = false;
 function appearanceValues() {
   return {
     theme: themePreference,
-    density: localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable',
+    density: densityMode(),
   };
 }
 
@@ -11186,7 +11197,7 @@ async function openSettings() {
     // Offline: show last-known values.
   }
   const s = state.settings;
-  $('#set-density').value = localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
+  $('#set-density').value = densityMode();
   const bodySize = storedCardBodySize() ?? normalizedCardBodySize(s.card_body_size);
   $('#set-card-body-size').value = String(bodySize);
   applyCardBodySize(bodySize);
@@ -11853,7 +11864,7 @@ $('#set-card-body-size').addEventListener('input', (event) => applyCardBodySize(
 $('#settings-sheet').addEventListener('input', () => updateSettingsDirty());
 $('#settings-sheet').addEventListener('change', () => updateSettingsDirty());
 $('#set-density').addEventListener('change', () => {
-  const density = $('#set-density').value === 'compact' ? 'compact' : 'comfortable';
+  const density = DENSITY_MODES.includes($('#set-density').value) ? $('#set-density').value : 'comfortable';
   localStorage.setItem(DENSITY_KEY, density);
   applyDensity(true);
   updateSettingsDirty();
