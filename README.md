@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.31
+
+- **Density glyph shows its mode** - Comfortable uses three lines in the same 15px box and 1.8 stroke as Sort; Compact uses two lines at 12px; Title Only uses one line at 9px. Each glyph stays centered in the toolbar across themes and screen sizes.
+- Service worker cache bumped to `workspace-v5.20.31`.
+
 ## What's New in v5.20.30
 
 - **Toolbar icons share one size** - The Density, Sort and Completed controls use matching 15px icon boxes, so the density icon no longer looks oversized across densities, themes, desktop and mobile.

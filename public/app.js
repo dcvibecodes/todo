@@ -299,6 +299,7 @@ function syncDensityUI(density = densityMode()) {
     const label = `Density: ${DENSITY_LABELS[density]}. Tap to change.`;
     button.title = label;
     button.setAttribute('aria-label', label);
+    button.dataset.density = density;
     const icon = $('#density-toggle-icon');
     if (icon) icon.setAttribute('href', `#i-density-${density}`);
   }

@@ -1296,8 +1296,10 @@ body.app-loading .title-loading {
   transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 
-/* Toolbar action icons share one box size across Density, Sort and Completed. */
-.sort-density-toggle .ic,
+/* Comfortable Density matches Sort's 15px box; tighter modes step down. */
+.sort-density-toggle .ic { width: 15px; height: 15px; }
+.sort-density-toggle[data-density="compact"] .ic { width: 12px; height: 12px; }
+.sort-density-toggle[data-density="title-only"] .ic { width: 9px; height: 9px; }
 .sort-order-toggle .ic,
 .sort-completed-filter .ic { width: 15px; height: 15px; }
 
