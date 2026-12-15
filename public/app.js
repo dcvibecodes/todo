@@ -7809,7 +7809,6 @@ function toggleNoteForRow(row) {
 }
 
 function syncNoteExpanders() {
-  let expandedSeen = false;
   for (const note of $$('.reminder-notes')) {
     const row = note.closest('.reminder');
     if (!row) continue;
@@ -7822,7 +7821,6 @@ function syncNoteExpanders() {
       note.style.overflow = '';
     }
     syncLinkChipOverflow(row);
-    if (expanded) expandedSeen = true;
   }
   // Rows with no note element (title-only, empty, links-only) keep the grown
   // title across re-renders too.
@@ -7830,9 +7828,10 @@ function syncNoteExpanders() {
     if (!row.dataset.reminderId || row.querySelector('.reminder-notes')) continue;
     const expanded = expandedNoteId === row.dataset.reminderId;
     row.classList.toggle('is-note-expanded', expanded);
-    if (expanded) expandedSeen = true;
   }
-  if (expandedNoteId && !expandedSeen) expandedNoteId = null;
+  // Notes render in batches, so the expanded note may not be mounted yet right
+  // after a render. Keep expandedNoteId until the batch that contains it loads;
+  // loadCardBatch() calls this again and expands the row when appended.
 }
 
 function reminderRow(reminder, options = {}) {
@@ -13088,12 +13087,40 @@ document.addEventListener('keydown', (event) => {
   target.focus({ preventScroll: true });
 }, true);
 
+function resumeStateSignature() {
+  return JSON.stringify({
+    lists: state.lists,
+    reminders: state.reminders,
+    notes: state.notes,
+    docs: state.docs,
+    attachments: state.attachments,
+    docFormats: state.docFormats,
+    settings: state.settings,
+    storeEpoch: state.storeEpoch,
+    search: state.search ? {
+      query: state.searchQuery,
+      open: state.searchOpen,
+      completed: state.searchCompleted,
+      notes: state.searchNotes,
+      docs: state.searchDocs,
+      totals: state.searchTotals,
+      truncated: state.searchTruncated,
+      offline: state.searchOffline,
+    } : '',
+  });
+}
+
 async function refreshOnResume() {
   if (!state.authenticated) return;
   checkDayRollover();
+  const before = resumeStateSignature();
   try {
     await loadState();
-    render();
+    // Window focus/visibility refresh runs constantly when switching apps. Do
+    // not replace the DOM when the server state is unchanged: doing so clears
+    // any text selection and drops transient card state. Only re-render on a
+    // real state difference.
+    if (resumeStateSignature() !== before) render();
   } catch { /* offline — keep showing cached state */ }
   syncDeviceZone();
 }
