@@ -287,9 +287,12 @@ function densityMode() {
 
 function syncDensityUI(density = densityMode()) {
   const content = $('#content');
-  // Keep smart views and the folder navigation at Comfortable; the selected
-  // density applies only when the user is inside a folder's cards view.
-  const activeDensity = !state.search && isFolderView(state.view) ? density : 'comfortable';
+  // Density applies to every card view in the main pane (folder cards, smart
+  // views, and the Notes/Docs All views). Search results stay Comfortable
+  // because the density control is hidden while searching. The sidebar's
+  // folder navigation and Day Peek preview are outside #content and stay
+  // Comfortable.
+  const activeDensity = state.view !== 'home' && !state.search ? density : 'comfortable';
   if (content) {
     content.dataset.density = activeDensity === 'comfortable' ? 'comfortable' : 'compact';
     content.dataset.cardLayout = activeDensity === 'title-only' ? 'title-only' : '';
@@ -1992,14 +1995,6 @@ function routeTenant(view) {
 function viewFolderId(view) {
   const match = String(view).match(/^(?:notes|docs)-folder-(\d+)$/);
   return match ? Number(match[1]) : null;
-}
-
-function isFolderView(view) {
-  if (typeof view === 'number') {
-    const list = listById(view);
-    return Boolean(list && tenantOf(list) === 'reminders');
-  }
-  return Boolean(viewFolderId(view));
 }
 
 function listViewActive(list) {
@@ -5003,18 +4998,60 @@ const NOTE_BLOCK_ELEMENTS = new Set([
   'BLOCKQUOTE', 'PRE', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH',
 ]);
 
+function noteElementIsBlock(tag) {
+  return NOTE_BLOCK_ELEMENTS.has(tag);
+}
+
+function noteSibling(node, direction) {
+  let sibling = direction < 0 ? node.previousSibling : node.nextSibling;
+  while (sibling && sibling.nodeType === Node.COMMENT_NODE) {
+    sibling = direction < 0 ? sibling.previousSibling : sibling.nextSibling;
+  }
+  return sibling;
+}
+
+function noteInlineParent(node) {
+  const parent = node.parentNode;
+  return Boolean(parent && parent.nodeType === Node.ELEMENT_NODE
+    && parent.tagName !== 'BR' && !noteElementIsBlock(parent.tagName));
+}
+
+function noteInlineNeighbour(sibling) {
+  if (!sibling) return false;
+  if (sibling.nodeType === Node.TEXT_NODE) return Boolean((sibling.nodeValue || '').trim());
+  if (sibling.nodeType === Node.ELEMENT_NODE) {
+    return sibling.tagName !== 'BR' && !noteElementIsBlock(sibling.tagName);
+  }
+  return false;
+}
+
+function noteLineBoundary(sibling) {
+  if (!sibling || sibling.nodeType !== Node.ELEMENT_NODE) return false;
+  return sibling.tagName === 'BR' || noteElementIsBlock(sibling.tagName);
+}
+
 function noteTextNodeHtml(node) {
   const raw = node.nodeValue || '';
   if (!raw) return '';
+  const prev = noteSibling(node, -1);
+  const next = noteSibling(node, 1);
   if (!raw.trim()) {
-    const parent = node.parentNode;
-    const siblings = parent ? Array.from(parent.childNodes).filter((child) => child !== node) : [];
-    const blockNeighbour = siblings.length === 0
-      || siblings.some((child) => child.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_ELEMENTS.has(child.tagName));
-    return blockNeighbour ? '' : ' ';
+    if (noteLineBoundary(prev) || noteLineBoundary(next)) return '';
+    if (!prev && !next) return noteInlineParent(node) ? ' ' : '';
+    return ' ';
   }
-  const trimmed = raw.replace(/^\n+/, '').replace(/\n+$/, '');
-  return escapeHtml(trimmed).replace(/\n/g, '<br>');
+  let text = raw;
+  const leading = text.match(/^\s*/)[0];
+  if (leading.includes('\n')) {
+    text = text.slice(leading.length);
+    if (noteInlineNeighbour(prev) || (!prev && noteInlineParent(node))) text = ' ' + text;
+  }
+  const trailing = text.match(/\s*$/)[0];
+  if (trailing.includes('\n')) {
+    text = text.slice(0, text.length - trailing.length);
+    if (noteInlineNeighbour(next) || (!next && noteInlineParent(node))) text += ' ';
+  }
+  return escapeHtml(text).replace(/\n/g, '<br>');
 }
 
 function safeNoteHtml(value, preview = false) {

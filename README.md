@@ -2,6 +2,16 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.33
+
+- **Density works everywhere** - Comfortable, Compact and Title Only now apply to every card view: Reminders smart views (Today, Scheduled, All, Flagged, In progress, Completed), Notes All and Docs All, in addition to folder cards. Search results stay Comfortable because the density control is hidden during search; the sidebar and Day Peek stay Comfortable.
+- **Select mode clears the checkbox** - In Compact and Title Only, selecting items keeps the 48px left gutter so the selection checkbox no longer overlaps the card text.
+- **Toolbar spacing restored** - On desktop views without a Completed control, Density and Sort stay in a two-column group instead of leaving an empty column on the right.
+- **Note whitespace edge cases** - Newlines between inline runs adjacent to a block keep a space instead of joining words, and text newlines are only dropped at real block boundaries.
+- **Title Only touch targets** - The 26px Copy, Edit and other closed-card actions get a 44px touch area on coarse pointers.
+- **Automatic syntax gate** - `npm test` now runs `node --check` on `public/app.js` and `public/sw.js` before the test suite.
+- Service worker cache bumped to `workspace-v5.20.33`.
+
 ## What's New in v5.20.32
 
 - **Density glyph matches Sort** - The density control now uses task-row glyphs: three rows for Comfortable, two for Compact and one for Title Only, each with a leading dot and title line. All three stay in Sort's 15px icon box, 1.8 stroke and muted toolbar colour, so they no longer read as a hamburger or look taller than Sort.

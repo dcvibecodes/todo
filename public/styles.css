@@ -567,6 +567,14 @@ body.gate-open {
     inset: -7px;
     pointer-events: auto;
   }
+  /* Closed Title Only actions are 26px; widen their touch pad to 44px. */
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-copy::after,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-edit::after,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight::after,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete::after,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control::after {
+    inset: -9px;
+  }
   .list-grip::after { inset: -11px; }
   .new-list-btn::after { inset: -11px; }
   .swatch::after { inset: -5px; }
@@ -5865,6 +5873,7 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
     gap: 2px;
     margin-right: 15px;
   }
+  .sort-actions.no-completed { grid-template-columns: repeat(2, 34px); }
   .sort-actions .sort-density-toggle {
     grid-column: 1;
     grid-row: 1;
@@ -5902,9 +5911,7 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
 }
 .selection-check .ic { width: 11px; height: 11px; }
 body.selection-mode .selection-check { display: grid; }
-body.selection-mode .note-row .swipe-content,
-body.selection-mode .doc-row .swipe-content,
-body.selection-mode .reminder .swipe-content { padding-left: 48px; }
+body.selection-mode #content .reminder .swipe-content { padding-left: 48px; }
 body.selection-mode .reminder .check { display: none; }
 body.selection-mode .card-actions,
 body.selection-mode .row-actions,
