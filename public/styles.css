@@ -3804,6 +3804,13 @@ body.sheet-open .sidebar {
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
   display: none;
 }
+/* On desktop the card body is a six-track grid, five auto rows plus a flexible
+   one, so meta, notes and the action block each get a place. With all of them
+   hidden the empty tracks still collect their 3px row gaps, which is the extra
+   space under the title. Drop the unused tracks while the card is closed. */
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-body {
+  grid-template-rows: none;
+}
 /* The opened card shows its whole title: the one-line clamp is only for the
    collapsed row, where the title is all there is to read. */
 [data-card-layout="title-only"] .reminder.is-note-expanded .reminder-title {
