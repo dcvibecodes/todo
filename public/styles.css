@@ -1697,8 +1697,7 @@ body.flipping .reminder-group { overflow: visible; }
 /* The folder glyph is wide and short; a slightly larger box keeps its ink height
    visually level with the 15px copy/edit/highlight/delete glyphs. */
 .card-actions .item-move-control .ic { width: 17px; height: 17px; }
-.card-actions.delete-confirming > :not(.row-delete):not(.card-actions-overflow) { display: none; }
-.card-actions.delete-confirming .card-actions-overflow > :not(.row-delete) { display: none; }
+.card-actions.delete-confirming > :not(.row-delete) { display: none; }
 .card-actions.delete-confirming .row-delete.confirming {
   width: auto;
   min-width: 0;
@@ -1862,7 +1861,6 @@ body.selection-mode .item-move-control { display: none; }
 .row-copy,
 .row-edit,
 .row-highlight,
-.row-more,
 .doc-download {
   position: relative;
   flex: none;
@@ -1882,7 +1880,6 @@ body.selection-mode .item-move-control { display: none; }
 .row-copy .ic,
 .row-edit .ic,
 .row-highlight .ic,
-.row-more .ic,
 .doc-download .ic { width: 15px; height: 15px; }
 
 .row-highlight.has-highlight { opacity: 0.9; }
@@ -3794,10 +3791,11 @@ body.sheet-open .sidebar {
 
 /* ---------- Title Only density (opt-in) ---------- */
 /* Same row metrics as Compact (data-density stays compact), with everything
-   under the title held back until the card is opened from its title. The
-   checkbox, the due line above the title and the title itself are the whole
-   collapsed card; opening it is the existing note expansion, so the card
-   returns to its full Comfortable shape. */
+   except the title held back until the card is opened from its title. Title
+   Only means the title: no due line above it, no meta, no note. The checkbox
+   and the title are the whole collapsed card; opening it is the existing note
+   expansion, so the card returns to its full shape with the date back. */
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-due,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-meta,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .note-wrap,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-notes,
@@ -3830,48 +3828,32 @@ body.sheet-open .sidebar {
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-copy,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-edit,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-more,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete:not(.confirming),
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control {
   width: 26px;
   min-width: 26px;
   height: 26px;
   opacity: 0.7;
 }
-/* Move, Highlight and Delete stay in the bar everywhere except a phone, where
-   they move behind the three-dot so the title keeps its width. The panel holds
-   the real buttons, so their own flows (move picker, highlight picker, the
-   inline delete confirm) are unchanged. */
-.card-actions-overflow { display: flex; align-items: center; }
-.card-actions .row-more { display: none; }
-
+/* The inline delete confirm is text, not a glyph, so it has to widen. Left
+   pinned at 26px its label spilled out of the card and off the edge. */
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete.confirming {
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.6875rem;
+  opacity: 1;
+}
+/* A phone keeps only Copy and Edit on a closed card; Move, Highlight and Delete
+   come back with the card's own action row when it is opened, where there is
+   room for them. */
 @media (max-width: 768px) {
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-more {
-    display: grid;
-  }
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions-overflow {
+  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control,
+  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
+  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete {
     display: none;
   }
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions.actions-open {
-    position: relative;
-  }
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded).actions-open-card {
-    position: relative;
-    z-index: 30;
-  }
-}
-/* The panel is lifted out of the card while it is open, so it carries its own
-   class rather than depending on the bar it came from. */
-.card-actions-overflow.is-open {
-  display: flex;
-  flex-direction: column;
-  position: fixed;
-  z-index: 60;
-  padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
 }
 /* On desktop the card body is a six-track grid, five auto rows plus a flexible
    one, so meta, notes and the action block each get a place. With all of them
