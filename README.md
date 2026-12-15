@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.36
+
+- **Settings hints match the new density behavior** - Appearance now explains Comfortable, Compact and Title Only, notes that density applies to cards in every view (while search results, the sidebar and Day Peek stay Comfortable), and the expanded text-size hint says the slider applies in every density.
+- Service worker cache bumped to `workspace-v5.20.36`.
+
 ## What's New in v5.20.35
 
 - **Docs cards drop Copy** - The Copy action on Docs cards only copied the file name and description, not the file, so it is removed. Reminders and Notes keep Copy for their text content.
