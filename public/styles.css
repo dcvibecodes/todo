@@ -3831,6 +3831,7 @@ body.sheet-open .sidebar {
   align-items: center;
   gap: 2px;
   padding-bottom: var(--card-pad);
+  cursor: pointer;
 }
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions .row-main {
   flex: 1 1 auto;

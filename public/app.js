@@ -5289,10 +5289,11 @@ function noteRow(note, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title/meta) toggles the note; body clicks are for
-      // reading and selecting text. Every card header responds: a card with
-      // nothing to expand still grows to the reader size.
-      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      // Outside Title Only, only the header (title/meta) toggles the note;
+      // body clicks are for reading and selecting text. A closed Title Only
+      // card has no body to protect, so a clean tap anywhere on the card
+      // expands it. Buttons, links and form controls are handled above.
+      if (!cardTapTogglesNote(event, row)) return;
       if (!headerTapAllowed(event, row)) return;
       toggleNoteForRow(row);
     },
@@ -7670,6 +7671,13 @@ function headerTapAllowed(event, row) {
   return !selectionInside(row);
 }
 
+function cardTapTogglesNote(event, row) {
+  if (event.target.closest('.reminder-title, .reminder-meta')) return true;
+  const content = row.closest('#content');
+  return Boolean(content && content.dataset.cardLayout === 'title-only'
+    && !row.classList.contains('is-note-expanded'));
+}
+
 function cardForId(id) {
   let fallback = null;
   for (const row of $$(`.reminder[data-reminder-id="${id}"]`)) {
@@ -8161,10 +8169,11 @@ function reminderRow(reminder, options = {}) {
         resetSwipe(row);
         return;
       }
-      // Only the header (title/meta) toggles the note; body clicks are for
-      // reading and selecting text. Every card header responds: a card with
-      // nothing to expand still grows to the reader size.
-      if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      // Outside Title Only, only the header (title/meta) toggles the note;
+      // body clicks are for reading and selecting text. A closed Title Only
+      // card has no body to protect, so a clean tap anywhere on the card
+      // expands it. Buttons, links and form controls are handled above.
+      if (!cardTapTogglesNote(event, row)) return;
       if (!headerTapAllowed(event, row)) return;
       toggleNoteForRow(row);
     },

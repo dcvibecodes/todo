@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.38
+
+- **Whole Title Only card expands** - In Title Only, a clean tap anywhere on a closed card now opens it, not just the title text. Checkboxes, action buttons, links and other controls keep their own behavior, and drag/text-selection taps are still ignored.
+- Service worker cache bumped to `workspace-v5.20.38`.
+
 ## What's New in v5.20.37
 
 - **Expanded Notes stay open when returning from another window** - Window-focus refresh no longer re-renders when the server state is unchanged, so copied text selections are not wiped out when switching apps to paste. Expanded Notes also keep their ID across batched card renders, so a real refresh or state sync no longer collapses the open note before its batch loads.
