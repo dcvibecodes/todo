@@ -3788,6 +3788,23 @@ body.sheet-open .sidebar {
 #content[data-density="compact"] .check .ic { width: 9px; height: 9px; }
 #content[data-density="compact"] { padding-top: 10px; }
 #content[data-density="compact"] .group-title { margin-top: 14px; }
+/* An opened card follows the reader text-size slider in every density. The
+   compact/title-only selectors above are ID-scoped, so they need this equally
+   specific override to stop clamping the expanded title and body to the
+   collapsed compact sizes. */
+#content[data-density="compact"] .reminder.is-note-expanded {
+  --card-title-size: min(calc(var(--card-body-size) + 2px), 21.2px);
+}
+#content[data-density="compact"] .reminder.is-note-expanded .reminder-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+  font-size: min(calc(var(--card-body-size) + 2px), 21.2px);
+}
+#content[data-density="compact"] .reminder-notes.is-expanded {
+  font-size: min(var(--card-body-size), 19.2px);
+}
 
 /* ---------- Title Only density (opt-in) ---------- */
 /* Same row metrics as Compact (#content[data-density] stays compact), with everything
@@ -3862,20 +3879,13 @@ body.sheet-open .sidebar {
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-body {
   grid-template-rows: none;
 }
-/* The opened card shows its whole title: the one-line clamp is only for the
-   collapsed row, where the title is all there is to read. */
-#content[data-card-layout="title-only"] .reminder.is-note-expanded .reminder-title {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
 /* Doc cards open their own sheet rather than expanding, so their details stay
-   behind the title at every size. */
+   behind the title at every size. Keep the one-tap Download control on the
+   title-only row; hide only the file size text. */
 #content[data-card-layout="title-only"] .doc-row .doc-folder,
 #content[data-card-layout="title-only"] .doc-row .doc-description,
 #content[data-card-layout="title-only"] .doc-row .meta-tail,
-#content[data-card-layout="title-only"] .doc-row .doc-side {
+#content[data-card-layout="title-only"] .doc-row .doc-size {
   display: none;
 }
 

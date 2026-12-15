@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.34
+
+- **Title Only keeps Doc downloads** - In Title Only, Docs still hide the folder, description, added date and file size, but the Download button stays visible on the title row on phone and desktop.
+- **Expanded cards honor the text-size slider in every density** - In Compact and Title Only, opening a card now uses the reader text size for its title and body like Comfortable (and shows the full wrapped title), instead of staying clamped to the smaller collapsed sizes.
+- Service worker cache bumped to `workspace-v5.20.34`.
+
 ## What's New in v5.20.33
 
 - **Density works everywhere** - Comfortable, Compact and Title Only now apply to every card view: Reminders smart views (Today, Scheduled, All, Flagged, In progress, Completed), Notes All and Docs All, in addition to folder cards. Search results stay Comfortable because the density control is hidden during search; the sidebar and Day Peek stay Comfortable.
