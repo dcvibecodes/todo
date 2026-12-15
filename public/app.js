@@ -4969,12 +4969,36 @@ function notePreText(node) {
   return clone.textContent || '';
 }
 
+// A body written as HTML carries newlines between its block tags. Those are
+// formatting, not line breaks: turning each one into <br> put a blank line
+// between every list item and above every heading. Only a newline inside a
+// text node with real content is a soft break; whitespace between inline
+// content stays a single space.
+const NOTE_BLOCK_TAGS = new Set([
+  'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI',
+  'BLOCKQUOTE', 'PRE', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH',
+]);
+
+function noteTextNodeHtml(node) {
+  const raw = node.nodeValue || '';
+  if (!raw) return '';
+  if (!raw.trim()) {
+    const parent = node.parentNode;
+    const siblings = parent ? Array.from(parent.childNodes).filter((child) => child !== node) : [];
+    const blockNeighbour = siblings.length === 0
+      || siblings.some((child) => child.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_TAGS.has(child.tagName));
+    return blockNeighbour ? '' : ' ';
+  }
+  const trimmed = raw.replace(/^\n+/, '').replace(/\n+$/, '');
+  return escapeHtml(trimmed).replace(/\n/g, '<br>');
+}
+
 function safeNoteHtml(value, preview = false) {
   const doc = new DOMParser().parseFromString(`<div>${String(value || '')}</div>`, 'text/html');
   const root = doc.body.firstElementChild;
   if (!root) return '';
   const walk = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue || '').replace(/\n/g, '<br>');
+    if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
     if (tag === 'PRE') {
@@ -5029,7 +5053,7 @@ function normalizeNoteHtml(value) {
   const root = doc.body.firstElementChild;
   if (!root) return '';
   const walk = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue || '').replace(/\n/g, '<br>');
+    if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
     if (tag === 'PRE') return `<pre>${escapeHtml(notePreText(node))}</pre>`;
