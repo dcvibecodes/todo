@@ -6178,6 +6178,9 @@ body.selection-mode .manual-order-controls { display: none; }
 .manual-order-grip:active { cursor: grabbing; }
 .manual-order-grip .ic { width: 14px; height: 14px; }
 .manual-order-controls { width: 26px; }
+/* In Title Only, keep the drag grip but drop the stacked edge controls so they
+   do not make a title-height card taller. Comfortable and Compact are unchanged. */
+[data-card-layout="title-only"] .manual-order-move { display: none; }
 .reminder.item-dragging { opacity: 0.3; }
 .reminder.drop-before .swipe-content { box-shadow: inset 0 3px 0 var(--text-2); }
 .reminder.drop-after .swipe-content { box-shadow: inset 0 -3px 0 var(--text-2); }

@@ -6132,7 +6132,7 @@ function attachManualOrderControls(row, kind, id, label) {
     type: 'button',
     class: 'manual-order-grip',
     title: 'Drag to reorder',
-    'aria-label': `Reorder ${label}: drag, or use the top and bottom buttons`,
+    'aria-label': `Reorder ${label}: drag to move`,
     html: ICON('grip', 'ic'),
   });
   const top = el('button', {
