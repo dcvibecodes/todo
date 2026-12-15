@@ -1296,7 +1296,10 @@ body.app-loading .title-loading {
   transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 
-.sort-completed-filter .ic { width: 13px; height: 13px; }
+/* Toolbar action icons share one box size across Density, Sort and Completed. */
+.sort-density-toggle .ic,
+.sort-order-toggle .ic,
+.sort-completed-filter .ic { width: 15px; height: 15px; }
 
 .sort-completed-filter[aria-pressed="true"] {
   background: var(--fill);
@@ -5811,8 +5814,6 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
   transition: background 0.15s, color 0.15s;
 }
 .sort-density-toggle { color: var(--text-2); }
-.sort-density-toggle .ic { width: 18px; height: 18px; }
-.sort-order-toggle .ic { width: 15px; height: 15px; }
 .sort-density-toggle:hover,
 .sort-density-toggle:focus-visible,
 .sort-order-toggle:hover,
