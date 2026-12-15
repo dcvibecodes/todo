@@ -4974,7 +4974,7 @@ function notePreText(node) {
 // between every list item and above every heading. Only a newline inside a
 // text node with real content is a soft break; whitespace between inline
 // content stays a single space.
-const NOTE_BLOCK_TAGS = new Set([
+const NOTE_BLOCK_ELEMENTS = new Set([
   'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI',
   'BLOCKQUOTE', 'PRE', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH',
 ]);
@@ -4986,7 +4986,7 @@ function noteTextNodeHtml(node) {
     const parent = node.parentNode;
     const siblings = parent ? Array.from(parent.childNodes).filter((child) => child !== node) : [];
     const blockNeighbour = siblings.length === 0
-      || siblings.some((child) => child.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_TAGS.has(child.tagName));
+      || siblings.some((child) => child.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_ELEMENTS.has(child.tagName));
     return blockNeighbour ? '' : ' ';
   }
   const trimmed = raw.replace(/^\n+/, '').replace(/\n+$/, '');

@@ -2,10 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
-## What's New in v5.20.26
+## What's New in v5.20.27
 
 - **No blank line between list items** - A note body written as HTML keeps a newline between its block tags. The renderer turned every one of those newlines into a `<br>`, so each list item and each heading gained an empty line in notes that were written outside the editor (anything created through the API). Whitespace between blocks is formatting, not a line break: it is dropped now, while a newline inside real text stays a soft break and a space between inline runs is kept. Fixed in the reader, the card preview, the editor and the saved body, so no stored note has to be rewritten.
-- Service worker cache bumped to `workspace-v5.20.26`.
+- 5.20.26 was live for a few minutes and is replaced by this build: a duplicate constant name stopped `app.js` from parsing, so the app came up blank. Renamed and checked with `node --check` before pushing.
+- Service worker cache bumped to `workspace-v5.20.27`.
 
 ## What's New in v5.20.6
 
