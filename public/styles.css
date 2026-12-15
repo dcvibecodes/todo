@@ -3800,9 +3800,39 @@ body.sheet-open .sidebar {
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-notes,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-links,
 [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .attachment-extras,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .row-action-stack,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .row-action-stack {
   display: none;
+}
+/* A closed card keeps its actions on the title row, so Copy, Edit or Move never
+   needs an expand first. The bar loses its divider padding and sits on the
+   title's own line; the title keeps its one-line clamp and ellipsises into
+   whatever width is left. */
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 2px;
+  padding-bottom: var(--card-pad);
+}
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions .row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  padding-top: 0;
+  margin-left: 4px;
+}
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-copy,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-edit,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete,
+[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  opacity: 0.7;
 }
 /* On desktop the card body is a six-track grid, five auto rows plus a flexible
    one, so meta, notes and the action block each get a place. With all of them

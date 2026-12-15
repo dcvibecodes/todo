@@ -5208,6 +5208,7 @@ function noteRow(note, options = {}) {
       // reading and selecting text. Every card header responds: a card with
       // nothing to expand still grows to the reader size.
       if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      if (!headerTapAllowed(event, row)) return;
       toggleNoteForRow(row);
     },
     content: [body],
@@ -7562,6 +7563,43 @@ async function rescheduleRow(reminder, date) {
 let expandedNoteId = null;
 let lastNoteScrollAt = 0;
 
+// A card header only toggles on a clean single tap. Selecting text is a
+// multi-click or a drag, and copying from an open card must never close it:
+// the extra clicks of a double/triple-click (select a word, select a line), the
+// click that ends a selection drag, and a tap that lands while text in the card
+// is still selected all arrive here as ordinary clicks.
+let cardTapStart = null;
+
+function selectionInside(element) {
+  if (!element) return false;
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount || selection.isCollapsed) return false;
+  const range = selection.getRangeAt(0);
+  return element.contains(range.startContainer) || element.contains(range.endContainer);
+}
+
+document.addEventListener('pointerdown', (event) => {
+  const row = event.target && event.target.closest ? event.target.closest('.reminder') : null;
+  cardTapStart = {
+    x: event.clientX,
+    y: event.clientY,
+    selecting: selectionInside(row),
+  };
+}, true);
+
+// True only for a clean tap on a header: not a multi-click, not the end of a
+// drag, and not a tap that started with text selected inside the card.
+function headerTapAllowed(event, row) {
+  if (event.detail > 1) return false;
+  if (cardTapStart) {
+    if (cardTapStart.selecting) return false;
+    const moved = Math.abs(event.clientX - cardTapStart.x) > 8
+      || Math.abs(event.clientY - cardTapStart.y) > 8;
+    if (moved) return false;
+  }
+  return !selectionInside(row);
+}
+
 function cardForId(id) {
   let fallback = null;
   for (const row of $$(`.reminder[data-reminder-id="${id}"]`)) {
@@ -8058,6 +8096,7 @@ function reminderRow(reminder, options = {}) {
       // reading and selecting text. Every card header responds: a card with
       // nothing to expand still grows to the reader size.
       if (!event.target.closest('.reminder-title, .reminder-meta')) return;
+      if (!headerTapAllowed(event, row)) return;
       toggleNoteForRow(row);
     },
   }, [content]);
