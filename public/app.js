@@ -2764,6 +2764,7 @@ function render() {
   closeStatusMenu();
   closeMovePicker();
   closeHighlightPicker();
+  closeCardOverflow();
   const flip = animateNextRender
     ? captureRects('#content .reminder[data-reminder-id]', (node) => node.dataset.reminderId)
     : null;
@@ -5660,9 +5661,88 @@ function highlightButton(type, item, label) {
   return button;
 }
 
+// Actions kept on the card itself; the rest go behind the three-dot on phones.
+const CARD_PRIMARY_ACTIONS = 2;
+
 function cardActionBar(actions) {
-  return el('div', { class: 'card-actions', role: 'group', 'aria-label': 'Item actions' }, actions);
+  // The first two actions stay on the card; the rest sit behind a three-dot
+  // control on phones, where five icons would eat the title's width. Desktop
+  // shows every action in one row, as before.
+  const bar = el('div', { class: 'card-actions', role: 'group', 'aria-label': 'Item actions' });
+  const overflow = el('div', { class: 'card-actions-overflow' });
+  actions.forEach((action, index) => {
+    if (index < CARD_PRIMARY_ACTIONS) bar.append(action);
+    else overflow.append(action);
+  });
+  bar.append(overflow);
+  if (overflow.childElementCount) {
+    const more = el('button', {
+      type: 'button',
+      class: 'row-more',
+      title: 'More actions',
+      'aria-label': 'More actions',
+      'aria-haspopup': 'true',
+      'aria-expanded': 'false',
+      html: ICON('more', 'ic'),
+    });
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleCardOverflow(bar, more);
+    });
+    more.addEventListener('pointerdown', (event) => event.stopPropagation());
+    bar.append(more);
+  }
+  return bar;
 }
+
+// Only a phone hides actions behind the three-dot, and only on a closed Title
+// Only card; anywhere else the panel is never opened.
+let openCardOverflow = null;
+
+function closeCardOverflow() {
+  if (!openCardOverflow) return;
+  const { bar, more, panel, row } = openCardOverflow;
+  openCardOverflow = null;
+  bar.classList.remove('actions-open');
+  if (row) row.classList.remove('actions-open-card');
+  panel.classList.remove('is-open');
+  more.setAttribute('aria-expanded', 'false');
+  panel.style.top = '';
+  panel.style.right = '';
+  if (panel.parentElement !== bar) bar.insertBefore(panel, more);
+}
+
+function toggleCardOverflow(bar, more) {
+  if (openCardOverflow && openCardOverflow.bar === bar) { closeCardOverflow(); return; }
+  closeCardOverflow();
+  const panel = bar.querySelector('.card-actions-overflow');
+  if (!panel) return;
+  const row = bar.closest('.reminder');
+  bar.classList.add('actions-open');
+  if (row) row.classList.add('actions-open-card');
+  more.setAttribute('aria-expanded', 'true');
+  openCardOverflow = { bar, more, panel, row };
+  // The card clips and stacks its own contents, so the panel is lifted out to
+  // the page while it is open and put back in the bar when it closes.
+  const rect = more.getBoundingClientRect();
+  panel.classList.add('is-open');
+  panel.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+  panel.style.top = `${Math.round(rect.bottom + 6)}px`;
+  document.body.append(panel);
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (!openCardOverflow) return;
+  if (event.target.closest && event.target.closest('.card-actions')) return;
+  closeCardOverflow();
+}, true);
+document.addEventListener('keydown', (event) => {
+  if (!openCardOverflow || event.key !== 'Escape') return;
+  event.stopPropagation();
+  closeCardOverflow();
+}, true);
+window.addEventListener('scroll', closeCardOverflow, true);
+window.addEventListener('resize', closeCardOverflow);
 
 function highlightRowClass(item) {
   return item && item.highlight ? ` highlight-${item.highlight}` : '';
