@@ -1296,10 +1296,8 @@ body.app-loading .title-loading {
   transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 
-/* Comfortable Density matches Sort's 15px box; tighter modes step down. */
-.sort-density-toggle .ic { width: 15px; height: 15px; }
-.sort-density-toggle[data-density="compact"] .ic { width: 12px; height: 12px; }
-.sort-density-toggle[data-density="title-only"] .ic { width: 9px; height: 9px; }
+/* Density, Sort and Completed share one 15px icon box. */
+.sort-density-toggle .ic,
 .sort-order-toggle .ic,
 .sort-completed-filter .ic { width: 15px; height: 15px; }
 
@@ -5815,7 +5813,6 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.sort-density-toggle { color: var(--text-2); }
 .sort-density-toggle:hover,
 .sort-density-toggle:focus-visible,
 .sort-order-toggle:hover,
