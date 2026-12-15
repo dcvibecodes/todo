@@ -285,14 +285,28 @@ function densityMode() {
   return DENSITY_MODES.includes(stored) ? stored : 'comfortable';
 }
 
+function syncDensityUI(density = densityMode()) {
+  const content = $('#content');
+  // Keep smart views and the folder navigation at Comfortable; the selected
+  // density applies only when the user is inside a folder's cards view.
+  const activeDensity = !state.search && isFolderView(state.view) ? density : 'comfortable';
+  if (content) {
+    content.dataset.density = activeDensity === 'comfortable' ? 'comfortable' : 'compact';
+    content.dataset.cardLayout = activeDensity === 'title-only' ? 'title-only' : '';
+  }
+  const button = $('#density-toggle');
+  if (button) {
+    const label = `Density: ${DENSITY_LABELS[density]}. Tap to change.`;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    const icon = $('#density-toggle-icon');
+    if (icon) icon.setAttribute('href', `#i-density-${density}`);
+  }
+}
+
 function applyDensity(animate = false) {
   const update = () => {
-    const density = densityMode();
-    // Title Only keeps Compact's row metrics and adds the header-only rule on
-    // top, so `data-density` stays the two-value row metric it has always been
-    // and `data-card-layout` names the extra state.
-    document.documentElement.dataset.density = density === 'comfortable' ? 'comfortable' : 'compact';
-    document.documentElement.dataset.cardLayout = density === 'title-only' ? 'title-only' : '';
+    syncDensityUI();
     if (document.readyState !== 'loading') syncNoteExpanders();
   };
   if (animate) runViewTransition(update);
@@ -1979,6 +1993,14 @@ function viewFolderId(view) {
   return match ? Number(match[1]) : null;
 }
 
+function isFolderView(view) {
+  if (typeof view === 'number') {
+    const list = listById(view);
+    return Boolean(list && tenantOf(list) === 'reminders');
+  }
+  return Boolean(viewFolderId(view));
+}
+
 function listViewActive(list) {
   if (!list) return false;
   if (typeof state.view === 'number') return state.view === list.id;
@@ -2764,6 +2786,7 @@ function render() {
   closeStatusMenu();
   closeMovePicker();
   closeHighlightPicker();
+  syncDensityUI();
   const flip = animateNextRender
     ? captureRects('#content .reminder[data-reminder-id]', (node) => node.dataset.reminderId)
     : null;
@@ -12899,6 +12922,11 @@ $('#sort-dir').addEventListener('change', (event) => {
 });
 // Toggle the folder between its open and completed lists.
 const folderOpenScroll = new Map();
+
+$('#density-toggle').addEventListener('click', (event) => {
+  event.stopPropagation();
+  toggleDensity();
+});
 
 $('#sort-toggle').addEventListener('click', (event) => {
   event.stopPropagation();

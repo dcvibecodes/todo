@@ -534,6 +534,7 @@ body.gate-open {
   .history-undo::after,
   .sort-completed-filter::after,
   .sort-select-btn::after,
+  .sort-density-toggle::after,
   .sort-order-toggle::after,
   .swatch::after {
     content: "";
@@ -549,6 +550,7 @@ body.gate-open {
   .check::after { inset: -13px; }
   .sort-completed-filter::after { inset: -8px -4px; }
   .sort-select-btn::after { inset: -8px -4px; }
+  .sort-density-toggle::after { inset: -8px -8px; }
   .sort-order-toggle::after { inset: -8px -8px; }
   .row-copy::after { inset: -5px; }
   .row-edit::after { inset: -5px; }
@@ -2298,20 +2300,6 @@ html body .reminder.is-note-expanded .reminder-title {
   gap: 3px;
 }
 
-/* Compact density clamps card titles to one ellipsised line, but inside the
-   narrow sidebar that clamp overflows the card and gets hard-clipped. Let
-   Day Peek titles and meta wrap there instead of truncating. */
-[data-density="compact"] .day-card .reminder-title {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
-[data-density="compact"] .day-card .reminder-meta {
-  flex-wrap: wrap;
-  overflow: visible;
-  white-space: normal;
-}
 
 .snooze-hours { display: inline-flex; gap: 8px; }
 
@@ -3725,16 +3713,17 @@ body.sheet-open .sidebar {
   }
 }
 
+/* Density applies to detail-folder cards only. Sidebar folders, smart views and
+   the Day Peek preview keep their Comfortable spacing regardless of selection. */
 /* ---------- Compact density (opt-in) ---------- */
 
-[data-density="compact"] .list-row { min-height: 0; padding: 6px 8px; }
-[data-density="compact"] .swipe-content { min-height: 0; --card-pad: 8px; padding: var(--card-pad) 12px; }
-[data-density="compact"] .swipe-content.card-with-actions { --action-row-pad: 3px; }
-[data-density="compact"] .row-main { gap: 10px; }
-[data-density="compact"] .reminder-due { font-size: 0.7rem; }
-[data-density="compact"] .reminder-meta { font-size: 0.7rem; gap: 8px; }
-[data-density="compact"] .reminder-notes { font-size: 0.75rem; }
-[data-density="compact"] .reminder-title {
+#content[data-density="compact"] .swipe-content { min-height: 0; --card-pad: 8px; padding: var(--card-pad) 12px; }
+#content[data-density="compact"] .swipe-content.card-with-actions { --action-row-pad: 3px; }
+#content[data-density="compact"] .row-main { gap: 10px; }
+#content[data-density="compact"] .reminder-due { font-size: 0.7rem; }
+#content[data-density="compact"] .reminder-meta { font-size: 0.7rem; gap: 8px; }
+#content[data-density="compact"] .reminder-notes { font-size: 0.75rem; }
+#content[data-density="compact"] .reminder-title {
   display: block;
   overflow: hidden;
   overflow-wrap: normal;
@@ -3742,7 +3731,7 @@ body.sheet-open .sidebar {
   white-space: nowrap;
   font-size: 0.90625rem;
 }
-[data-density="compact"] .reminder-notes:not(.is-expanded) {
+#content[data-density="compact"] .reminder-notes:not(.is-expanded) {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -3750,86 +3739,86 @@ body.sheet-open .sidebar {
   overflow: hidden;
   white-space: normal;
 }
-[data-density="compact"] .reminder-meta {
+#content[data-density="compact"] .reminder-meta {
   flex-wrap: nowrap;
   overflow: hidden;
   white-space: nowrap;
 }
-[data-density="compact"] .reminder-meta > * {
+#content[data-density="compact"] .reminder-meta > * {
   flex: 0 0 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-density="compact"] .reminder-due {
+#content[data-density="compact"] .reminder-due {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-density="compact"] .doc-folder,
-[data-density="compact"] .doc-added {
+#content[data-density="compact"] .doc-folder,
+#content[data-density="compact"] .doc-added {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-density="compact"] .doc-description {
+#content[data-density="compact"] .doc-description {
   -webkit-line-clamp: 2;
   max-height: calc(2 * 1.35em + 1px);
 }
-[data-density="compact"] .reminder-links {
+#content[data-density="compact"] .reminder-links {
   flex-wrap: wrap;
   overflow: visible;
 }
-[data-density="compact"] .reminder-links .link-chip { flex: 0 0 auto; }
-[data-density="compact"] .note-row .reminder-note-preview .note-md-heading { line-height: calc(0.75rem * 1.4); }
-[data-density="compact"] .reminder { --check-size: 16px; --card-title-size: 0.90625rem; }
-[data-density="compact"] .check .ic { width: 9px; height: 9px; }
-[data-density="compact"] .content { padding-top: 10px; }
-[data-density="compact"] .group-title { margin-top: 14px; }
+#content[data-density="compact"] .reminder-links .link-chip { flex: 0 0 auto; }
+#content[data-density="compact"] .note-row .reminder-note-preview .note-md-heading { line-height: calc(0.75rem * 1.4); }
+#content[data-density="compact"] .reminder { --check-size: 16px; --card-title-size: 0.90625rem; }
+#content[data-density="compact"] .check .ic { width: 9px; height: 9px; }
+#content[data-density="compact"] { padding-top: 10px; }
+#content[data-density="compact"] .group-title { margin-top: 14px; }
 
 /* ---------- Title Only density (opt-in) ---------- */
-/* Same row metrics as Compact (data-density stays compact), with everything
+/* Same row metrics as Compact (#content[data-density] stays compact), with everything
    except the title held back until the card is opened from its title. Title
    Only means the title: no due line above it, no meta, no note. The checkbox
    and the title are the whole collapsed card; opening it is the existing note
    expansion, so the card returns to its full shape with the date back. */
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-due,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-meta,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .note-wrap,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-notes,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-links,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .attachment-extras,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .row-action-stack {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-due,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-meta,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .note-wrap,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-notes,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-links,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .attachment-extras,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .row-action-stack {
   display: none;
 }
 /* A closed card keeps its actions on the title row, so Copy, Edit or Move never
    needs an expand first. The bar loses its divider padding and sits on the
    title's own line; the title keeps its one-line clamp and ellipsises into
    whatever width is left. */
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions {
   display: flex;
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
   gap: 2px;
   padding-bottom: var(--card-pad);
 }
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions .row-main {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .swipe-content.card-with-actions .row-main {
   flex: 1 1 auto;
   min-width: 0;
 }
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions {
   flex: none;
   flex-wrap: nowrap;
   padding-top: 0;
   margin-left: 4px;
 }
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-copy,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-edit,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete:not(.confirming),
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-copy,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-edit,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete:not(.confirming),
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control {
   width: 26px;
   min-width: 26px;
   height: 26px;
@@ -3837,7 +3826,7 @@ body.sheet-open .sidebar {
 }
 /* The inline delete confirm is text, not a glyph, so it has to widen. Left
    pinned at 26px its label spilled out of the card and off the edge. */
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete.confirming {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete.confirming {
   width: auto;
   min-width: 0;
   height: 26px;
@@ -3849,9 +3838,9 @@ body.sheet-open .sidebar {
    come back with the card's own action row when it is opened, where there is
    room for them. */
 @media (max-width: 768px) {
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control,
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
-  [data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete {
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
+  #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete {
     display: none;
   }
 }
@@ -3859,12 +3848,12 @@ body.sheet-open .sidebar {
    one, so meta, notes and the action block each get a place. With all of them
    hidden the empty tracks still collect their 3px row gaps, which is the extra
    space under the title. Drop the unused tracks while the card is closed. */
-[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-body {
+#content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .reminder-body {
   grid-template-rows: none;
 }
 /* The opened card shows its whole title: the one-line clamp is only for the
    collapsed row, where the title is all there is to read. */
-[data-card-layout="title-only"] .reminder.is-note-expanded .reminder-title {
+#content[data-card-layout="title-only"] .reminder.is-note-expanded .reminder-title {
   overflow: visible;
   overflow-wrap: anywhere;
   text-overflow: clip;
@@ -3872,10 +3861,10 @@ body.sheet-open .sidebar {
 }
 /* Doc cards open their own sheet rather than expanding, so their details stay
    behind the title at every size. */
-[data-card-layout="title-only"] .doc-row .doc-folder,
-[data-card-layout="title-only"] .doc-row .doc-description,
-[data-card-layout="title-only"] .doc-row .meta-tail,
-[data-card-layout="title-only"] .doc-row .doc-side {
+#content[data-card-layout="title-only"] .doc-row .doc-folder,
+#content[data-card-layout="title-only"] .doc-row .doc-description,
+#content[data-card-layout="title-only"] .doc-row .meta-tail,
+#content[data-card-layout="title-only"] .doc-row .doc-side {
   display: none;
 }
 
@@ -4078,7 +4067,7 @@ body.sheet-open .sidebar {
   .settings-row { min-height: var(--control-height-touch); }
   .segmented-btn { min-height: var(--control-height-touch); }
   .nav-row { min-height: var(--control-height-touch); padding: 10px 8px; }
-  [data-density="compact"] .check::after { inset: -14px; }
+  #content[data-density="compact"] .check::after { inset: -14px; }
   .settings-row select,
   .settings-row input[type="time"],
   .settings-row input[type="number"],
@@ -5810,6 +5799,7 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
   min-width: 0;
 }
 
+.sort-density-toggle,
 .sort-order-toggle {
   position: relative;
   margin-left: 0;
@@ -5820,7 +5810,11 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
+.sort-density-toggle { color: var(--text-2); }
+.sort-density-toggle .ic { width: 18px; height: 18px; }
 .sort-order-toggle .ic { width: 15px; height: 15px; }
+.sort-density-toggle:hover,
+.sort-density-toggle:focus-visible,
 .sort-order-toggle:hover,
 .sort-order-toggle:focus-visible { background: var(--fill); color: var(--text); outline: none; }
 
@@ -5867,18 +5861,22 @@ button.link-chip { border: 0; font-family: inherit; cursor: pointer; }
   .sort-bar { padding-right: 6px; }
   .sort-actions {
     display: grid;
-    grid-template-columns: repeat(2, 34px);
+    grid-template-columns: repeat(3, 34px);
     gap: 2px;
     margin-right: 15px;
   }
-  .sort-actions .sort-order-toggle {
+  .sort-actions .sort-density-toggle {
     grid-column: 1;
     grid-row: 1;
     width: 34px;
   }
-  .sort-actions.no-completed .sort-order-toggle { grid-column: 2; }
-  .sort-actions .sort-completed-filter {
+  .sort-actions .sort-order-toggle {
     grid-column: 2;
+    grid-row: 1;
+    width: 34px;
+  }
+  .sort-actions .sort-completed-filter {
+    grid-column: 3;
     grid-row: 1;
     justify-self: start;
     margin-left: 0;
@@ -6180,7 +6178,7 @@ body.selection-mode .manual-order-controls { display: none; }
 .manual-order-controls { width: 26px; }
 /* In Title Only, keep the drag grip but drop the stacked edge controls so they
    do not make a title-height card taller. Comfortable and Compact are unchanged. */
-[data-card-layout="title-only"] .manual-order-move { display: none; }
+#content[data-card-layout="title-only"] .manual-order-move { display: none; }
 .reminder.item-dragging { opacity: 0.3; }
 .reminder.drop-before .swipe-content { box-shadow: inset 0 3px 0 var(--text-2); }
 .reminder.drop-after .swipe-content { box-shadow: inset 0 -3px 0 var(--text-2); }

@@ -121,6 +121,22 @@
       <path d="M4 6h9M4 12h6M4 18h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       <path d="M17 5v13M13.5 14.5L17 18l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="i-density-comfortable" viewBox="0 0 24 24">
+      <circle cx="4.5" cy="5" r="1.3" fill="currentColor"/>
+      <circle cx="4.5" cy="12" r="1.3" fill="currentColor"/>
+      <circle cx="4.5" cy="19" r="1.3" fill="currentColor"/>
+      <path d="M8 5h12M8 12h12M8 19h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-density-compact" viewBox="0 0 24 24">
+      <circle cx="4.5" cy="7" r="1.3" fill="currentColor"/>
+      <circle cx="4.5" cy="12" r="1.3" fill="currentColor"/>
+      <circle cx="4.5" cy="17" r="1.3" fill="currentColor"/>
+      <path d="M8 7h12M8 12h12M8 17h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-density-title-only" viewBox="0 0 24 24">
+      <circle cx="4.5" cy="12" r="1.3" fill="currentColor"/>
+      <path d="M8 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
     <symbol id="i-lock" viewBox="0 0 24 24">
       <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -380,6 +396,9 @@
           </label>
         </div>
         <div class="sort-actions">
+          <button type="button" id="density-toggle" class="sort-pill sort-density-toggle" aria-label="Density: Comfortable. Tap to change." title="Density: Comfortable. Tap to change.">
+            <svg class="ic" aria-hidden="true"><use id="density-toggle-icon" href="#i-density-comfortable"/></svg>
+          </button>
           <button type="button" id="sort-toggle" class="sort-pill sort-order-toggle" aria-label="Change sorting" aria-haspopup="menu" aria-expanded="false">
             <svg class="ic" aria-hidden="true"><use id="sort-toggle-icon" href="#i-sort"/></svg>
           </button>

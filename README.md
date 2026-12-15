@@ -2,6 +2,13 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.29
+
+- **Density stays with folder cards** - Folder navigation, smart views and the Day Peek preview keep Comfortable spacing. Comfortable, Compact and Title Only apply only to cards inside a folder.
+- **Quick density control** - One cycling icon before Sort selects Comfortable, Compact or Title Only on desktop and mobile. Its icon and accessible label show the current choice; the C shortcut still cycles it on desktop.
+- **Title Only rows align vertically** - The checkbox, title and action controls are centered in the row.
+- Service worker cache bumped to `workspace-v5.20.29`.
+
 ## What's New in v5.20.28
 
 - **Title Only manual sort stays title-height** - The drag grip remains, but the stacked Move to Top and Move to Bottom chevrons are hidden. Comfortable and Compact keep both controls. The grip's accessible label now describes dragging only.
