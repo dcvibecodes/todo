@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.35
+
+- **Docs cards drop Copy** - The Copy action on Docs cards only copied the file name and description, not the file, so it is removed. Reminders and Notes keep Copy for their text content.
+- **New Move-to-folder icon** - The card action now shows a folder outline with a circled left arrow badge, matching the reference style in the same 17px box.
+- Service worker cache bumped to `workspace-v5.20.35`.
+
 ## What's New in v5.20.34
 
 - **Title Only keeps Doc downloads** - In Title Only, Docs still hide the folder, description, added date and file size, but the Download button stays visible on the title row on phone and desktop.

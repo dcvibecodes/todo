@@ -5351,21 +5351,6 @@ function docRow(doc, options = {}) {
       html: ICON('download', 'ic'),
     }),
   ]);
-  const copy = el('button', {
-    type: 'button',
-    class: 'row-copy',
-    title: 'Copy file details',
-    'aria-label': `Copy ${doc.name}`,
-    html: ICON('copy', 'ic'),
-    onclick: async (event) => {
-      event.stopPropagation();
-      const description = doc.description || '';
-      const htmlBody = description
-        ? `<div>${escapeHtml(description).replace(/\n/g, '<br>')}</div>`
-        : '';
-      await copyRichItem(doc.name, description, htmlBody);
-    },
-  });
   const edit = el('button', {
     type: 'button',
     class: 'row-edit',
@@ -5391,7 +5376,7 @@ function docRow(doc, options = {}) {
     data: { 'data-doc-id': doc.id },
     label: doc.name,
     icon: docIconForName(doc.name),
-    actions: cardActionBar([copy, edit, move, highlight, remove]),
+    actions: cardActionBar([edit, move, highlight, remove]),
     onDelete: (button) => handleDocDelete(doc, button),
     onClick: (event) => {
       if (event.target.closest('a, button, input, textarea, select')) return;
