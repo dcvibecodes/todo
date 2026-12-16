@@ -4928,7 +4928,7 @@ body.sheet-open .sidebar {
   color: var(--text-2);
 }
 
-.note-rich blockquote {
+.note-row.is-note-expanded .reminder-note-full blockquote {
   padding: 0.4em 20px;
 }
 
