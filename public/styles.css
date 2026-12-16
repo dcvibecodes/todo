@@ -4932,6 +4932,13 @@ body.sheet-open .sidebar {
   padding: 0.4em 20px;
 }
 
+/* Collapsed note previews use the same 20px side padding as the expanded
+   card, so quote text never touches the right edge and the block edge stays
+   flush with the preview body text. */
+.note-row:not(.is-note-expanded) .reminder-note-preview blockquote {
+  padding: 0.4em 20px;
+}
+
 .note-rich blockquote p,
 .reminder-notes blockquote p {
   margin: 0 0 0.35em;
