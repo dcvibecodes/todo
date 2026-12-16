@@ -4928,6 +4928,10 @@ body.sheet-open .sidebar {
   color: var(--text-2);
 }
 
+.note-rich blockquote {
+  padding: 0.4em 20px;
+}
+
 .note-rich blockquote p,
 .reminder-notes blockquote p {
   margin: 0 0 0.35em;
