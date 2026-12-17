@@ -5721,7 +5721,7 @@ function highlightButton(type, item, label) {
     'aria-label': `Highlight ${label}`,
     'aria-haspopup': 'dialog',
     'aria-expanded': 'false',
-    html: ICON('chisel-nib', 'ic'),
+    html: ICON('paint-bucket', 'ic'),
   });
   button.addEventListener('click', (event) => {
     event.stopPropagation();
