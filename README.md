@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.45
+
+- **Paint-bucket icon matches the reference fill bucket** - Redrew `#i-paint-bucket` as a tilted rounded square bucket with a spout, arch handle and separate teardrop, matching the supplied Paint fill-bucket reference at the same 24 viewBox and 1.8 stroke. It keeps the 15px size, 30px tap target, row position, action order and `#d7b64a` highlighted / muted plain colour binding across Reminders, Notes and Docs.
+- Service worker cache bumped to `workspace-v5.20.45`.
+
 ## What's New in v5.20.44
 
 - **Paint-bucket highlight icon on every card** - Replaced the pen-like chisel glyph with a tilted paint bucket and paint drop, matching the classic Paint fill-bucket shape so it is unmistakable beside the edit pencil. It keeps the same 15px box, 1.8 stroke, 30px tap target, row position, action order and `#d7b64a` highlighted / muted plain colour binding across Reminders, Notes and Docs.

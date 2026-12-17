@@ -1,6 +1,6 @@
 {
   "name": "todo",
-  "version": "5.20.44",
+  "version": "5.20.45",
   "description": "A self-hosted workspace for reminders, notes and documents",
   "main": "server.js",
   "scripts": {
