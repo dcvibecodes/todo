@@ -1895,8 +1895,7 @@ body.selection-mode .item-move-control { display: none; }
 .row-highlight .ic,
 .doc-download .ic { width: 15px; height: 15px; }
 
-.row-highlight.has-highlight { opacity: 0.9; }
-.note-row .row-highlight.has-highlight { color: #d7b64a; }
+.row-highlight.has-highlight { opacity: 0.9; color: #d7b64a; }
 
 .reminder:hover .row-copy,
 .row-copy:focus-visible,
