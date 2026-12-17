@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.42
+
+- **Note cards use a chisel-nib highlight icon** - Note-card highlight buttons now show a wide, flat chisel nib in the same 24 viewBox and 1.8 stroke weight, keeping the 15px size, 30px tap target, row position and action order. The nib is `#d7b64a` when the note has a highlight and the normal muted action colour otherwise. Reminders and Docs icons and all highlight behaviour are unchanged.
+- Service worker cache bumped to `workspace-v5.20.42`.
+
 ## What's New in v5.20.41
 
 - **Collapsed preview blockquotes match expanded padding** - Blockquotes in collapsed note previews now use 20px left and right padding like the expanded card (v5.20.40), so quote text no longer touches the right edge and the block edge stays flush with the preview body text. Background, border, font size and line height are unchanged.
