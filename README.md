@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.20.46
+
+- **Delete confirmation buttons now say "Confirm"** - All inline two-step confirmation labels drop the question mark and read **Confirm**: card Delete, note/file delete, editor Delete Item / Delete Note / Delete Folder, token revoke, bulk selection delete and the Trash Empty button. Explicit recurring-series warning (`Delete everything`) and permanent-delete (`Delete permanently`) labels are unchanged.
+- Service worker cache bumped to `workspace-v5.20.46`.
+
 ## What's New in v5.20.45
 
 - **Paint-bucket icon matches the reference fill bucket** - Redrew `#i-paint-bucket` as a tilted rounded square bucket with a spout, arch handle and separate teardrop, matching the supplied Paint fill-bucket reference at the same 24 viewBox and 1.8 stroke. It keeps the 15px size, 30px tap target, row position, action order and `#d7b64a` highlighted / muted plain colour binding across Reminders, Notes and Docs.

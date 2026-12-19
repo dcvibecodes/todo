@@ -3049,7 +3049,7 @@ async function deleteSelection() {
   const button = $('#selection-delete');
   if (!selectionDeleteArmed) {
     selectionDeleteArmed = true;
-    button.textContent = `Confirm delete ${ids.length}?`;
+    button.textContent = 'Confirm';
     clearTimeout(selectionDeleteTimer);
     selectionDeleteTimer = setTimeout(resetSelectionDelete, INLINE_CONFIRM_MS);
     return;
@@ -6779,7 +6779,7 @@ function armInlineDelete(button, row, label) {
   if (isSwipeDeleteButton(button)) {
     button.dataset.confirm = '1';
     const text = button.querySelector('.del-label');
-    if (text) text.textContent = 'Confirm?';
+    if (text) text.textContent = 'Confirm';
     button.setAttribute('aria-label', `Confirm delete ${label}`);
     return;
   }
@@ -6789,7 +6789,7 @@ function armInlineDelete(button, row, label) {
   button.dataset.confirm = '1';
   button.classList.add('confirming');
   button.closest('.card-actions')?.classList.add('delete-confirming');
-  button.textContent = 'Confirm?';
+  button.textContent = 'Confirm';
   button.setAttribute('aria-label', `Confirm delete ${label}`);
   button._confirmTimer = setTimeout(() => resetRowDelete(button), INLINE_CONFIRM_MS);
 }
@@ -7011,7 +7011,7 @@ async function deleteStorageFile(file, button) {
   if (button.dataset.confirm !== '1') {
     button.dataset.confirm = '1';
     button.classList.add('confirming');
-    button.textContent = 'Confirm?';
+    button.textContent = 'Confirm';
     clearTimeout(button._confirmTimer);
     button._confirmTimer = setTimeout(() => {
       button.dataset.confirm = '';
@@ -8104,7 +8104,7 @@ function reminderRow(reminder, options = {}) {
   });
 
   // Web delete affordance: the × appears on hover (mouse only); first click
-  // turns it into an inline Confirm?, second click deletes. No browser popup.
+  // turns it into an inline Confirm, second click deletes. No browser popup.
   const remove = el('button', {
     type: 'button',
     class: 'row-delete',
@@ -8197,7 +8197,7 @@ function resetRowDelete(button) {
 
 function handleRowDelete(reminder, button) {
   // Recurring series: an inline, acknowledged warning instead of the two-step
-  // Confirm?. Deleting wipes the series and its whole history, so the message
+  // Confirm. Deleting wipes the series and its whole history, so the message
   // must stay until the user chooses (never an auto-dismissing toast).
   if (isRecurringReminder(reminder)) {
     showRowSeriesWarning(reminder, button.closest('.reminder'), button);
@@ -8208,7 +8208,7 @@ function handleRowDelete(reminder, button) {
     button.dataset.confirm = '1';
     button.classList.add('confirming');
     button.closest('.card-actions')?.classList.add('delete-confirming');
-    button.textContent = 'Confirm?';
+    button.textContent = 'Confirm';
     button.setAttribute('aria-label', 'Confirm delete');
     clearTimeout(button._confirmTimer);
     button._confirmTimer = setTimeout(() => resetRowDelete(button), 4000);
@@ -8230,7 +8230,7 @@ function handleSwipeDelete(reminder, button) {
   if (button.dataset.confirm !== '1') {
     button.dataset.confirm = '1';
     const label = button.querySelector('.del-label');
-    if (label) label.textContent = 'Confirm?';
+    if (label) label.textContent = 'Confirm';
     button.setAttribute('aria-label', 'Confirm delete');
     return;
   }
@@ -9827,14 +9827,14 @@ async function deleteReminder() {
   if (!state.editingId) return;
   // Deleting a series wipes it and its whole history (ON DELETE CASCADE),
   // so a recurring item needs an acknowledged warning — not a toast, not a
-  // native confirm. A one-off item uses the same inline Delete → Confirm?
+  // native confirm. A one-off item uses the same inline Delete → Confirm
   // pattern as the list rows.
   const reminder = findReminder(state.editingId);
   const rule = reminder ? parseRuleClient(reminder.repeat_rule) : { type: 'none' };
   if (!rule || rule.type === 'none') {
     if (!deleteArmed) {
       deleteArmed = true;
-      $('#e-delete').textContent = 'Confirm?';
+      $('#e-delete').textContent = 'Confirm';
       $('#e-delete').setAttribute('aria-label', 'Confirm delete item');
       clearTimeout(deleteResetTimer);
       deleteResetTimer = setTimeout(resetEditorDelete, INLINE_CONFIRM_MS);
@@ -10428,7 +10428,7 @@ async function deleteNoteFromEditor() {
   const button = $('#n-delete');
   if (!noteDeleteArmed) {
     noteDeleteArmed = true;
-    button.textContent = 'Confirm?';
+    button.textContent = 'Confirm';
     button.setAttribute('aria-label', 'Confirm delete note');
     noteDeleteTimer = setTimeout(resetNoteDelete, INLINE_CONFIRM_MS);
     return;
@@ -10589,7 +10589,7 @@ async function deleteList() {
   if (!state.editingListId) return;
   if (!listDeleteArmed) {
     listDeleteArmed = true;
-    $('#l-delete').textContent = 'Confirm?';
+    $('#l-delete').textContent = 'Confirm';
     $('#l-delete').setAttribute('aria-label', 'Confirm delete folder');
     const warn = $('#l-delete-warn');
     warn.textContent = 'Only empty folders can be deleted. Move items out, or permanently delete them from Trash, first.';
@@ -11126,7 +11126,7 @@ async function endSwipe(commit) {
     return;
   }
   // Park the row on the red Delete action. The user must tap Delete, then
-  // Confirm? — no browser dialog. Completed rows can be deleted too.
+  // Confirm — no browser dialog. Completed rows can be deleted too.
   snapSwipeOpen(current.row);
 }
 
@@ -11645,7 +11645,7 @@ async function renderTokenList() {
       revokeButton.addEventListener('click', async () => {
         if (!revokeArmed) {
           revokeArmed = true;
-          revokeButton.textContent = 'Confirm?';
+          revokeButton.textContent = 'Confirm';
           revokeButton.setAttribute('aria-label', `Confirm revoke token ${tokenName}`);
           clearTimeout(revokeTimer);
           revokeTimer = setTimeout(resetRevoke, INLINE_CONFIRM_MS);
@@ -12355,7 +12355,7 @@ $('#trash-empty').addEventListener('click', async () => {
   const button = $('#trash-empty');
   if (!trashEmptyArmed) {
     trashEmptyArmed = true;
-    button.textContent = 'Confirm empty?';
+    button.textContent = 'Confirm';
     clearTimeout(trashEmptyTimer);
     trashEmptyTimer = setTimeout(resetTrashEmpty, INLINE_CONFIRM_MS);
     return;
