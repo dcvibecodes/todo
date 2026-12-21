@@ -12273,7 +12273,7 @@ function escapeBack() {
   const homeSearch = $('#search-form');
   const mainSearch = $('#main-search-form');
   if (state.search || homeSearch.classList.contains('open') || mainSearch.classList.contains('open')) {
-    closeSearchOverlay(true);
+    closeSearchOverlay(true, true);
     return true;
   }
   if (expandedNoteId) { collapseExpandedNote(); return true; }
@@ -12394,6 +12394,18 @@ function setSearchOverlay(open) {
     overlay.classList.toggle('open', open);
     overlay.setAttribute('aria-hidden', open ? 'false' : 'true');
     overlay.inert = !open;
+    const head = overlay.parentElement;
+    if (head) {
+      head.querySelectorAll(':scope > :not(.search-bar-overlay)').forEach((node) => {
+        if (open) {
+          node.setAttribute('inert', '');
+          node.setAttribute('aria-hidden', 'true');
+        } else {
+          node.removeAttribute('inert');
+          node.removeAttribute('aria-hidden');
+        }
+      });
+    }
   }
   $$('.search-open-btn').forEach((button) => {
     button.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -12404,9 +12416,13 @@ function setSearchOverlay(open) {
   }
 }
 
-function closeSearchOverlay(clear = true) {
+function closeSearchOverlay(clear = true, restoreFocus = false) {
   setSearchOverlay(false);
   if (clear && state.search) setSearch('', 'both');
+  if (restoreFocus) {
+    const trigger = document.body.dataset.screen === 'detail' ? $('#search-open-main') : $('#search-open-btn');
+    if (trigger) trigger.focus({ preventScroll: true });
+  }
 }
 
 function clearSearchResults() {
@@ -12553,8 +12569,15 @@ $('#main-search').addEventListener('input', (event) => setSearch(event.target.va
 $$('.search-open-btn').forEach((button) => {
   button.addEventListener('click', () => setSearchOverlay(true));
 });
-$('#search-close').addEventListener('click', () => closeSearchOverlay(true));
-$('#main-search-close').addEventListener('click', () => closeSearchOverlay(true));
+$('#search-close').addEventListener('click', () => closeSearchOverlay(true, true));
+$('#main-search-close').addEventListener('click', () => closeSearchOverlay(true, true));
+document.addEventListener('click', (event) => {
+  const overlay = $('#search-form')?.classList.contains('open') ? $('#search-form') : ($('#main-search-form')?.classList.contains('open') ? $('#main-search-form') : null);
+  if (!overlay) return;
+  if (overlay.contains(event.target)) return;
+  if (event.target.closest && event.target.closest('.search-open-btn')) return;
+  closeSearchOverlay(true);
+});
 $('#select-toggle').addEventListener('click', () => {
   const type = selectionTypeForView();
   if (type) enterSelection(type);
