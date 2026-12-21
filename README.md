@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.21.0
+
+- **Larger touch targets across Workspace** - Aligned with Relay's touch-target standard: standard icon buttons are 41px on desktop and 44px on phones/coarse pointers (the invisible hit pads remain for dense controls), and header action glyphs keep their bare Scrawl-style look inside 41/44px clickable boxes with a tighter 2px gap. Secondary icon targets grew about 20%: card action strip buttons 30→36px (title-only 26→32px), row Copy/Edit/Highlight/Download/Delete/Move 34→41px, list grip/New folder plus 22→26px, inline-link back/close 28→34px, sort/manual-order arrows 26→32px (touch 38px), highlight swatches 24→30px settings swatches 34→41px, and search-overlay close 28→41px (44px touch). Row paddings and group offsets were adjusted so nothing overlaps and mobile headers stay within 320px.
+- Service worker cache bumped to `workspace-v5.21.0`.
+
 ## What's New in v5.20.46
 
 - **Delete confirmation buttons now say "Confirm"** - All inline two-step confirmation labels drop the question mark and read **Confirm**: card Delete, note/file delete, editor Delete Item / Delete Note / Delete Folder, token revoke, bulk selection delete and the Trash Empty button. Explicit recurring-series warning (`Delete everything`) and permanent-delete (`Delete permanently`) labels are unchanged.

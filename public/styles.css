@@ -49,8 +49,8 @@
   --radius-sm: 6px;
   --control-height: 40px;
   --control-height-touch: 44px;
-  --icon-size: 36px;
-  --icon-size-touch: 40px;
+  --icon-size: 41px;
+  --icon-size-touch: 44px;
   --settings-control-width: 170px;
   --sheet-gutter: 18px;
   --sheet-content-inset: 14px;
@@ -340,14 +340,14 @@ body.gate-open {
 }
 
 .sidebar-head .tenant-switch { flex: 1; min-width: 0; margin: 0; }
-.sidebar-head .head-actions { gap: 12px; align-self: center; }
+.sidebar-head .head-actions { gap: 2px; align-self: center; }
 
 .search-bar-overlay {
   position: absolute;
   inset: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  grid-template-columns: 41px minmax(0, 1fr) 41px;
   column-gap: 8px;
   align-items: center;
   padding: 0 8px;
@@ -387,8 +387,8 @@ body.gate-open {
 
 .search-bar-close {
   justify-self: center;
-  width: 28px;
-  height: 28px;
+  width: 41px;
+  height: 41px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -405,15 +405,16 @@ body.gate-open {
 .head-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 2px;
   flex: none;
 }
 
-/* Header actions are bare glyphs, Scrawl-style: no filled hover box. */
+/* Header actions are bare glyphs, Scrawl-style: no filled hover box. The
+   clickable box is still 41px desktop / 44px touch for easy tapping. */
 .head-actions .icon-btn {
   position: relative;
-  width: auto;
-  height: auto;
+  width: var(--icon-size);
+  height: var(--icon-size);
   padding: 0;
   border-radius: 0;
   background: transparent;
@@ -430,9 +431,6 @@ body.gate-open {
 }
 
 .head-actions .icon-btn .ic { width: 18px; height: 18px; }
-
-/* A non-overlapping invisible pad (32px) around each bare glyph. */
-.head-actions .icon-btn::after { content: ""; position: absolute; inset: -7px; }
 
 #view-menu { font-size: 1.25rem; line-height: 1; font-weight: 600; letter-spacing: 0.06em; }
 
@@ -461,7 +459,7 @@ body.gate-open {
 
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .icon-btn .ic { width: 17px; height: 17px; }
-.icon-btn.small { width: 32px; height: 32px; }
+.icon-btn.small { width: 38px; height: 38px; }
 .icon-btn.small .ic { width: 15px; height: 15px; }
 
 .refresh-btn { flex: none; }
@@ -541,8 +539,11 @@ body.gate-open {
     position: absolute;
     pointer-events: auto;
   }
-  .icon-btn::after { inset: -4px; }
-  .icon-btn.small::after { inset: -6px; }
+  .icon-btn::after { inset: 0; }
+  .icon-btn.small::after { inset: 0; }
+  .head-actions .icon-btn { width: var(--icon-size-touch); height: var(--icon-size-touch); }
+  .search-bar-close { width: 44px; height: 44px; }
+  .search-bar-overlay { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .back-btn { position: relative; }
   .back-btn::after { inset: -2px -6px; }
   .history-undo { position: relative; }
@@ -552,19 +553,19 @@ body.gate-open {
   .sort-select-btn::after { inset: -8px -4px; }
   .sort-density-toggle::after { inset: -8px -8px; }
   .sort-order-toggle::after { inset: -8px -8px; }
-  .row-copy::after { inset: -5px; }
-  .row-edit::after { inset: -5px; }
-  .row-highlight::after { inset: -5px; }
-  .doc-download::after { inset: -5px; }
-  .row-delete::after { inset: -5px; }
+  .row-copy::after { inset: -2px; }
+  .row-edit::after { inset: -2px; }
+  .row-highlight::after { inset: -2px; }
+  .doc-download::after { inset: -2px; }
+  .row-delete::after { inset: -2px; }
   .card-actions .row-copy::after,
   .card-actions .row-edit::after,
   .card-actions .row-highlight::after,
-  .card-actions .row-delete::after { inset: -7px; }
+  .card-actions .row-delete::after { inset: -4px; }
   .card-actions .item-move-control::after {
     content: "";
     position: absolute;
-    inset: -7px;
+    inset: -4px;
     pointer-events: auto;
   }
   /* Closed Title Only actions are 26px; widen their touch pad to 44px. */
@@ -573,11 +574,18 @@ body.gate-open {
   #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight::after,
   #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete::after,
   #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control::after {
-    inset: -9px;
+    inset: -6px;
   }
-  .list-grip::after { inset: -11px; }
-  .new-list-btn::after { inset: -11px; }
-  .swatch::after { inset: -5px; }
+  .list-grip::after { inset: -9px; }
+  .new-list-btn::after { inset: -9px; }
+  .swatch::after { inset: -2px; }
+  .inline-link-back::after,
+  .inline-link-close::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    pointer-events: auto;
+  }
 }
 
 .search {
@@ -828,8 +836,8 @@ body.gate-open {
 /* A bare plus matching the list grips: same 22px box and right edge. */
 .new-list-btn {
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex: none;
   display: grid;
   place-items: center;
@@ -991,8 +999,8 @@ body.gate-open {
 
 .list-grip {
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex: none;
   display: grid;
   place-items: center;
@@ -1010,8 +1018,8 @@ body.gate-open {
 .list-grip:hover { background: var(--fill); }
 
 .list-lock {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex: none;
   display: grid;
   place-items: center;
@@ -1702,9 +1710,9 @@ body.flipping .reminder-group { overflow: visible; }
 .card-actions .row-highlight,
 .card-actions .row-delete,
 .card-actions .item-move-control {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
 }
 .card-actions .item-move-control { position: relative; }
 /* The folder glyph is wide and short; a slightly larger box keeps its ink height
@@ -1721,8 +1729,8 @@ body.flipping .reminder-group { overflow: visible; }
 
 .item-move-control {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 41px;
+  height: 41px;
   flex: none;
   place-items: center;
   padding: 0;
@@ -1783,8 +1791,8 @@ body.flipping .reminder-group { overflow: visible; }
   gap: 8px;
 }
 .highlight-swatch {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   flex: none;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--hl-swatch) 70%, var(--text));
@@ -1806,7 +1814,7 @@ body.flipping .reminder-group { overflow: visible; }
 .hl-blue { --hl-swatch: #5f93cf; }
 .hl-purple { --hl-swatch: #9b82cf; }
 @media (pointer: coarse) {
-  .highlight-swatch { width: 30px; height: 30px; }
+  .highlight-swatch { width: 38px; height: 38px; }
 }
 
 .move-picker {
@@ -1877,8 +1885,8 @@ body.selection-mode .item-move-control { display: none; }
 .doc-download {
   position: relative;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 41px;
+  height: 41px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -1915,8 +1923,8 @@ body.selection-mode .item-move-control { display: none; }
   position: relative;
   flex: none;
   align-self: center;
-  min-width: 34px;
-  height: 34px;
+  min-width: 41px;
+  height: 41px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -3186,8 +3194,8 @@ body.sheet-open .sidebar {
 
 .swatch {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 41px;
+  height: 41px;
   justify-self: center;
   border: 0;
   border-radius: 50%;
@@ -3848,9 +3856,9 @@ body.sheet-open .sidebar {
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-highlight,
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete:not(.confirming),
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .item-move-control {
-  width: 26px;
-  min-width: 26px;
-  height: 26px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   opacity: 0.7;
 }
 /* The inline delete confirm is text, not a glyph, so it has to widen. Left
@@ -3858,7 +3866,7 @@ body.sheet-open .sidebar {
 #content[data-card-layout="title-only"] .reminder:not(.is-note-expanded) .card-actions .row-delete.confirming {
   width: auto;
   min-width: 0;
-  height: 26px;
+  height: 32px;
   padding: 0 10px;
   font-size: 0.6875rem;
   opacity: 1;
@@ -4072,9 +4080,14 @@ body.sheet-open .sidebar {
      tap areas padded out to 44px via the coarse-pointer rule above. */
   .icon-btn { width: var(--icon-size-touch); height: var(--icon-size-touch); }
   .icon-btn .ic { width: 18px; height: 18px; }
-  .icon-btn::after { inset: -2px; }
-  .icon-btn.small { width: 36px; height: 36px; }
-  .icon-btn.small::after { inset: -4px; }
+  .icon-btn::after { inset: 0; }
+  .head-actions .icon-btn { width: var(--icon-size-touch); height: var(--icon-size-touch); }
+  .icon-btn.small { width: 44px; height: 44px; }
+  .icon-btn.small::after { inset: 0; }
+  .search-bar-close { width: 44px; height: 44px; }
+  .search-bar-overlay { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .inline-link-back,
+  .inline-link-close { width: 44px; height: 44px; }
   .reminder { --check-size: 22.4px; }
   .check::after { inset: -11px; }
   .back-btn { min-height: var(--control-height-touch); padding: 10px 8px 10px 0; }
@@ -6067,8 +6080,9 @@ body.selection-mode .fab { display: none; }
 .inline-link-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inline-link-back,
 .inline-link-close {
-  width: 28px;
-  height: 28px;
+  position: relative;
+  width: 34px;
+  height: 34px;
   flex: none;
   border: 0;
   border-radius: 6px;
@@ -6149,8 +6163,8 @@ body.selection-mode .fab { display: none; }
   margin: -4px 0;
 }
 .manual-order-move {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -6167,9 +6181,10 @@ body.selection-mode .fab { display: none; }
 .manual-order-move:hover:not(:disabled) { background: var(--fill); color: var(--text); }
 body.selection-mode .manual-order-controls { display: none; }
 @media (pointer: coarse) {
-  .manual-order-controls { width: 30px; }
-  .manual-order-move { width: 30px; height: 30px; }
+  .manual-order-controls { width: 38px; }
+  .manual-order-move { width: 38px; height: 38px; }
   .manual-order-move .ic { width: 15px; height: 15px; }
+  .manual-order-grip { width: 38px; height: 38px; }
 }
 /* Pill/circular hover surfaces for compact actions, matching the row icons. */
 .primary-btn,
@@ -6189,8 +6204,8 @@ body.selection-mode .manual-order-controls { display: none; }
 }
 
 .manual-order-grip {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -6204,7 +6219,7 @@ body.selection-mode .manual-order-controls { display: none; }
 .manual-order-grip:hover { background: var(--fill); color: var(--text); }
 .manual-order-grip:active { cursor: grabbing; }
 .manual-order-grip .ic { width: 14px; height: 14px; }
-.manual-order-controls { width: 26px; }
+.manual-order-controls { width: 32px; }
 /* In Title Only, keep the drag grip but drop the stacked edge controls so they
    do not make a title-height card taller. Comfortable and Compact are unchanged. */
 #content[data-card-layout="title-only"] .manual-order-move { display: none; }
