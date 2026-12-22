@@ -1108,8 +1108,6 @@ body.list-dragging .list-grip { cursor: grabbing; }
 /* ---------- Main ---------- */
 
 .main {
-  --toolbar-offset: 0px;
-  --toolbar-height: 0px;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1217,6 +1215,7 @@ body.app-loading .title-loading {
   position: relative;
   z-index: 5;
   --toolbar-pill-height: 28px;
+  --toolbar-offset: 0px;
 }
 
 .main-top::before {
@@ -3813,7 +3812,7 @@ body.sheet-open .sidebar {
 #content[data-density="compact"] .note-row .reminder-note-preview .note-md-heading { line-height: calc(0.75rem * 1.4); }
 #content[data-density="compact"] .reminder { --check-size: 16px; --card-title-size: 0.90625rem; }
 #content[data-density="compact"] .check .ic { width: 9px; height: 9px; }
-#content[data-density="compact"] { padding-top: 10px; }
+#content[data-density="compact"] { padding-top: calc(10px + var(--toolbar-height, 0px)); }
 #content[data-density="compact"] .group-title { margin-top: 14px; }
 /* An opened card follows the reader text-size slider in every density. The
    compact/title-only selectors above are ID-scoped, so they need this equally

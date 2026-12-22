@@ -2936,7 +2936,16 @@ let toolbarScrollFrame = 0;
 let toolbarOffset = 0;
 let toolbarHeight = 0;
 let toolbarReducedAccum = 0;
+let toolbarDom = null;
 const TOOLBAR_HIDE_AFTER = 24;
+
+function toolbarElements() {
+  if (toolbarDom && toolbarDom.top.isConnected && toolbarDom.content.isConnected) return toolbarDom;
+  const top = $('.main-top');
+  const content = $('#content');
+  toolbarDom = top && content ? { top, content } : null;
+  return toolbarDom;
+}
 
 function toolbarAutoHideEligible() {
   return document.body.dataset.screen === 'detail'
@@ -2953,10 +2962,16 @@ function activeToolbar() {
   return null;
 }
 
+// Only reads layout when the toolbar's visibility or size actually changes.
+// The scroll path below stays read-free so it never forces a reflow per frame.
 function measureToolbarHeight() {
   const bar = activeToolbar();
-  if (!bar) return 0;
-  return Math.round(bar.getBoundingClientRect().height);
+  const height = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+  if (height === toolbarHeight) return height;
+  toolbarHeight = height;
+  const els = toolbarElements();
+  if (els) els.content.style.setProperty('--toolbar-height', height + 'px');
+  return height;
 }
 
 function toolbarVisibleHeight() {
@@ -2965,31 +2980,34 @@ function toolbarVisibleHeight() {
 }
 
 function applyToolbarOffset(value) {
-  const main = $('.main');
-  const top = $('.main-top');
-  if (!main || !top) return;
-  const height = measureToolbarHeight();
-  const next = Math.max(0, Math.min(height, value));
-  if (Math.abs(next - toolbarOffset) < 0.01 && height === toolbarHeight) return;
+  const els = toolbarElements();
+  if (!els) return;
+  const next = Math.max(0, Math.min(toolbarHeight, value));
+  if (Math.abs(next - toolbarOffset) < 0.01) return;
   toolbarOffset = next;
-  toolbarHeight = height;
-  const progress = height ? next / height : 0;
-  main.style.setProperty('--toolbar-offset', next.toFixed(2) + 'px');
-  main.style.setProperty('--toolbar-height', height + 'px');
-  main.style.setProperty('--toolbar-progress', progress.toFixed(3));
-  toolbarAutoHidden = height > 0 && next >= height - 0.01;
-  top.classList.toggle('toolbar-auto-hidden', toolbarAutoHidden);
+  els.top.style.setProperty('--toolbar-offset', next.toFixed(2) + 'px');
+  const hidden = toolbarHeight > 0 && next >= toolbarHeight - 0.01;
+  if (hidden === toolbarAutoHidden) return;
+  toolbarAutoHidden = hidden;
+  els.top.classList.toggle('toolbar-auto-hidden', hidden);
+}
+
+function syncToolbarLayout() {
+  measureToolbarHeight();
+  applyToolbarOffset(Math.min(toolbarOffset, toolbarHeight));
 }
 
 function showListToolbar() {
   toolbarReducedAccum = 0;
+  measureToolbarHeight();
   applyToolbarOffset(0);
 }
 
 function hideListToolbar() {
   if (!toolbarAutoHideEligible()) return;
   toolbarReducedAccum = 0;
-  applyToolbarOffset(measureToolbarHeight());
+  measureToolbarHeight();
+  applyToolbarOffset(toolbarHeight);
 }
 
 function resetListToolbarAutoHide() {
@@ -3018,10 +3036,11 @@ function updateListToolbarAutoHide() {
     const delta = top - toolbarLastScrollTop;
     toolbarLastScrollTop = top;
     if (!toolbarAutoHideEligible() || top <= 0) {
-      showListToolbar();
+      if (toolbarOffset !== 0 || toolbarAutoHidden || toolbarReducedAccum !== 0) showListToolbar();
       return;
     }
     if (delta === 0) return;
+    if (toolbarHeight === 0) measureToolbarHeight();
     if (MOTION_REDUCED.matches) {
       if (delta > 0) {
         toolbarReducedAccum = Math.max(0, toolbarReducedAccum) + delta;
@@ -4561,7 +4580,7 @@ function renderMain() {
   const sortBar = $('#sort-bar');
   // Relevance-ranked search owns the order, so the Sort/Order bar steps aside.
   sortBar.hidden = view === 'home' || Boolean(state.search);
-  applyToolbarOffset(toolbarOffset);
+  syncToolbarLayout();
   syncSortFieldOptions(view);
   if (!sortBar.hidden) {
     const sort = effectiveSort(view);

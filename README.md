@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.22.1
+
+- **Smoother scroll-linked toolbar** - The toolbar hot path now matches Relay's cached title-height approach: the toolbar height, DOM references and active bar are measured only when visibility or the layout changes, and each scroll frame writes a single `--toolbar-offset` variable on the sticky header (inherited only by the header/toolbar, not the whole card list). No per-frame `getBoundingClientRect` or forced style/layout pass, so the bar tracks the finger without dropped frames on long lists.
+- **Compact and Title Only keep the toolbar gap** - The density rule that sets a tighter 10px top gap on `#content[data-density="compact"]` now adds the reserved toolbar height instead of replacing it, so the first card stays fully visible below the Sort/Select bar in Compact and Title Only as well as Comfortable, on mobile and desktop.
+
 ## What's New in v5.22.0
 
 - **Scroll-linked auto-hiding toolbar** - On detail screens the Sort/Select row now slides up and out **1:1 with your scroll from the first pixel** instead of waiting 24 px and snapping after a threshold. Swiping back down brings it back from the first pixel, and reaching the top restores it. The toolbar floats below the fixed folder header, slides behind it, and its height is reserved as top padding on the list so the cards stay attached to the bar with no gap or jump. Selection mode, search and Home keep it visible or hidden as before; prefers-reduced-motion keeps an instant show/hide fallback.
