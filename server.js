@@ -28,6 +28,40 @@ const PORT = Number(process.env.PORT) || 3006;
 const HOST = process.env.HOST || '127.0.0.1';
 const VERSION = require('./package.json').version;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const VERSIONED_ASSETS = [
+  '/app.js',
+  '/styles.css',
+  '/fuzzy-search.js',
+  '/view-state.js',
+  '/status-sync.js',
+  '/paste-text.js',
+];
+const ASSET_HASHES = Object.freeze(Object.fromEntries(VERSIONED_ASSETS.map((asset) => [
+  asset,
+  crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(PUBLIC_DIR, asset.slice(1))))
+    .digest('hex')
+    .slice(0, 12),
+])));
+const ASSET_VERSION = crypto.createHash('sha256')
+  .update(VERSIONED_ASSETS.map((asset) => `${asset}:${ASSET_HASHES[asset]}`).join('\n'))
+  .digest('hex')
+  .slice(0, 12);
+
+function versionAssetUrls(source) {
+  let out = source;
+  for (const asset of VERSIONED_ASSETS) {
+    const versioned = `${asset}?v=${ASSET_HASHES[asset]}`;
+    out = out.split(`"${asset}"`).join(`"${versioned}"`);
+    out = out.split(`'${asset}'`).join(`'${versioned}'`);
+  }
+  return out;
+}
+
+const INDEX_HTML = versionAssetUrls(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8'));
+const SERVICE_WORKER_JS = versionAssetUrls(
+  fs.readFileSync(path.join(PUBLIC_DIR, 'sw.js'), 'utf8')
+).replace(/__ASSET_VERSION__/g, ASSET_VERSION);
 const SESSION_SECRET_KEY = 'session_secret';
 const DEFAULT_LIST_COLOR = 'blue';
 const LIST_COLORS = new Set(['red', 'rose', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'slate', 'gray']);
@@ -1883,10 +1917,28 @@ async function main() {
     next();
   });
 
+  app.get(['/', '/index.html'], (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(INDEX_HTML);
+  });
+
+  app.get('/sw.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('application/javascript').send(SERVICE_WORKER_JS);
+  });
+
   app.use(express.static(PUBLIC_DIR, {
     maxAge: '1d',
     setHeaders(res, filePath) {
-      if (/(?:sw\.js|index\.html|manifest\.webmanifest|fuzzy-search\.js|app\.js|styles\.css)$/.test(filePath)) {
+      const relPath = `/${path.relative(PUBLIC_DIR, filePath).split(path.sep).join('/')}`;
+      const assetHash = ASSET_HASHES[relPath];
+      if (assetHash) {
+        const requested = res.req && res.req.query ? res.req.query.v : undefined;
+        res.setHeader(
+          'Cache-Control',
+          requested === assetHash ? 'public, max-age=31536000, immutable' : 'no-cache'
+        );
+      } else if (/(?:sw\.js|index\.html|manifest\.webmanifest)$/.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache');
       } else if (/\/fonts\/|\/vendor\/pdfjs\//.test(filePath)) {
         res.setHeader('Cache-Control', 'public, max-age=2592000');
@@ -6563,7 +6615,7 @@ async function main() {
 
   app.get('*', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    res.type('html').send(INDEX_HTML);
   });
 
   app.use((err, req, res, next) => {

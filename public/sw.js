@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'workspace-v5.21.1';
+const CACHE = 'workspace-v__ASSET_VERSION__';
 const ASSETS = [
   '/',
   '/index.html',
@@ -19,6 +19,13 @@ const ASSETS = [
   '/icons/icon-512.png',
   '/icons/favicon.svg',
 ];
+// Content-hashed first-party JS/CSS URLs are immutable and safe to serve cache-first.
+const VERSIONED_ASSETS = new Set(
+  ASSETS.filter((asset) => asset.includes('?v=')).map((asset) => asset.split('?')[0])
+);
+function isVersionedAsset(url) {
+  return VERSIONED_ASSETS.has(url.pathname) && url.searchParams.has('v');
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -43,6 +50,23 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname === '/sw.js') return;
+
+  if (isVersionedAsset(url)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(request)

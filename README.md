@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.21.2
+
+- **Versioned static assets with immutable caching** - First-party JS/CSS (`app.js`, `styles.css`, `fuzzy-search.js`, `view-state.js`, `status-sync.js`, `paste-text.js`) now load with content-hashed `?v=` URLs generated from their file contents and get one-year `immutable` caching. Unversioned URLs still work with `no-cache`, so old cached HTML and service workers keep loading safely.
+- **Service worker matches the versioned URLs** - HTML and `/sw.js` stay `no-cache`. The service worker precaches the content-hashed asset URLs, derives its cache name from their combined hash, serves versioned assets cache-first, and keeps navigations network-first while bypassing `/api/` and `/sw.js`. Fonts, icons and PDF.js keep their existing bounded cache durations.
+- Service worker cache name is now derived from the asset content hashes instead of a manually bumped version.
+
 ## What's New in v5.21.1
 
 - **Standardized search overlay** - Clicking a search icon still expands over the header, now with only the input and a right-side SVG **X** close button (no magnifier inside). The X uses the shared 41px desktop / 44px touch target; X, Esc and outside click close it, X/Esc restore focus to the search icon, header siblings become inert while open, and the reveal keeps the shared clip-path/opacity animation. Both Home and detail headers follow the same pattern.
