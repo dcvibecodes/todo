@@ -1108,6 +1108,8 @@ body.list-dragging .list-grip { cursor: grabbing; }
 /* ---------- Main ---------- */
 
 .main {
+  --toolbar-offset: 0px;
+  --toolbar-height: 0px;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1118,6 +1120,7 @@ body.list-dragging .list-grip { cursor: grabbing; }
 
 .main-head {
   position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
@@ -1210,7 +1213,40 @@ body.app-loading .title-loading {
   font-variant-numeric: tabular-nums;
 }
 
-.main-top { --toolbar-pill-height: 28px; }
+.main-top {
+  position: relative;
+  z-index: 5;
+  --toolbar-pill-height: 28px;
+}
+
+.main-top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--surface);
+  pointer-events: none;
+}
+
+/* The toolbar floats below the sticky title and slides up behind it with the
+   scroll offset (set from app.js); content reserves its height as padding. */
+.sort-bar,
+.selection-bar {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  background: var(--surface);
+  transform: translate3d(0, calc(-1 * var(--toolbar-offset, 0px)), 0);
+  will-change: transform;
+}
+
+.main-top.toolbar-auto-hidden .sort-bar,
+.main-top.toolbar-auto-hidden .selection-bar {
+  pointer-events: none;
+  visibility: hidden;
+}
 
 .sort-bar {
   --toolbar-pill-height: 28px;
@@ -1226,25 +1262,6 @@ body.app-loading .title-loading {
   box-sizing: border-box;
   font-size: 0.75rem;
   color: var(--text-3);
-  transition: height 0.16s ease, padding-bottom 0.16s ease, opacity 0.12s ease;
-}
-
-.main-top .selection-bar {
-  transition: height 0.16s ease, padding-bottom 0.16s ease, opacity 0.12s ease;
-}
-
-.main-top.toolbar-auto-hidden .sort-bar,
-.main-top.toolbar-auto-hidden .selection-bar {
-  height: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sort-bar,
-  .main-top .selection-bar { transition: none; }
 }
 
 .sort-control {
@@ -1342,7 +1359,7 @@ body.app-loading .title-loading {
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
-  padding: 16px 36px 120px;
+  padding: calc(16px + var(--toolbar-height, 0px)) 36px 120px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -3729,7 +3746,7 @@ body.sheet-open .sidebar {
     width: 100%;
     max-width: none;
     margin: 0;
-    padding: 12px 24px calc(132px + env(safe-area-inset-bottom));
+    padding: calc(12px + var(--toolbar-height, 0px)) 24px calc(132px + env(safe-area-inset-bottom));
     overflow-y: auto;
   }
 }
@@ -4026,7 +4043,7 @@ body.sheet-open .sidebar {
     font-size: 0.71875rem;
   }
 
-  .content { padding: 12px 18px calc(132px + env(safe-area-inset-bottom)); }
+  .content { padding: calc(12px + var(--toolbar-height, 0px)) 18px calc(132px + env(safe-area-inset-bottom)); }
 
   .fab {
     right: 20px;

@@ -2,6 +2,10 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.22.0
+
+- **Scroll-linked auto-hiding toolbar** - On detail screens the Sort/Select row now slides up and out **1:1 with your scroll from the first pixel** instead of waiting 24 px and snapping after a threshold. Swiping back down brings it back from the first pixel, and reaching the top restores it. The toolbar floats below the fixed folder header, slides behind it, and its height is reserved as top padding on the list so the cards stay attached to the bar with no gap or jump. Selection mode, search and Home keep it visible or hidden as before; prefers-reduced-motion keeps an instant show/hide fallback.
+
 ## What's New in v5.21.2
 
 - **Versioned static assets with immutable caching** - First-party JS/CSS (`app.js`, `styles.css`, `fuzzy-search.js`, `view-state.js`, `status-sync.js`, `paste-text.js`) now load with content-hashed `?v=` URLs generated from their file contents and get one-year `immutable` caching. Unversioned URLs still work with `no-cache`, so old cached HTML and service workers keep loading safely.

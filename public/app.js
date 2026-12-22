@@ -2932,12 +2932,11 @@ function syncSelectionUI() {
 
 let toolbarAutoHidden = false;
 let toolbarLastScrollTop = null;
-let toolbarHideAccum = 0;
-let toolbarRevealAccum = 0;
 let toolbarScrollFrame = 0;
-let toolbarTransitionUntil = 0;
+let toolbarOffset = 0;
+let toolbarHeight = 0;
+let toolbarReducedAccum = 0;
 const TOOLBAR_HIDE_AFTER = 24;
-const TOOLBAR_REVEAL_AFTER = 80;
 
 function toolbarAutoHideEligible() {
   return document.body.dataset.screen === 'detail'
@@ -2946,30 +2945,62 @@ function toolbarAutoHideEligible() {
     && !state.selection.active;
 }
 
-function showListToolbar() {
+function activeToolbar() {
+  for (const id of ['#sort-bar', '#selection-bar']) {
+    const bar = $(id);
+    if (bar && !bar.hidden) return bar;
+  }
+  return null;
+}
+
+function measureToolbarHeight() {
+  const bar = activeToolbar();
+  if (!bar) return 0;
+  return Math.round(bar.getBoundingClientRect().height);
+}
+
+function toolbarVisibleHeight() {
+  if (document.body.dataset.screen !== 'detail') return 0;
+  return Math.max(0, toolbarHeight - toolbarOffset);
+}
+
+function applyToolbarOffset(value) {
+  const main = $('.main');
   const top = $('.main-top');
-  const wasHidden = toolbarAutoHidden || Boolean(top && top.classList.contains('toolbar-auto-hidden'));
-  if (top) top.classList.remove('toolbar-auto-hidden');
-  toolbarAutoHidden = false;
-  toolbarHideAccum = 0;
-  toolbarRevealAccum = 0;
-  if (wasHidden) toolbarTransitionUntil = performance.now() + 220;
+  if (!main || !top) return;
+  const height = measureToolbarHeight();
+  const next = Math.max(0, Math.min(height, value));
+  if (Math.abs(next - toolbarOffset) < 0.01 && height === toolbarHeight) return;
+  toolbarOffset = next;
+  toolbarHeight = height;
+  const progress = height ? next / height : 0;
+  main.style.setProperty('--toolbar-offset', next.toFixed(2) + 'px');
+  main.style.setProperty('--toolbar-height', height + 'px');
+  main.style.setProperty('--toolbar-progress', progress.toFixed(3));
+  toolbarAutoHidden = height > 0 && next >= height - 0.01;
+  top.classList.toggle('toolbar-auto-hidden', toolbarAutoHidden);
+}
+
+function showListToolbar() {
+  toolbarReducedAccum = 0;
+  applyToolbarOffset(0);
 }
 
 function hideListToolbar() {
   if (!toolbarAutoHideEligible()) return;
-  const top = $('.main-top');
-  if (!top) return;
-  top.classList.add('toolbar-auto-hidden');
-  toolbarAutoHidden = true;
-  toolbarHideAccum = 0;
-  toolbarRevealAccum = 0;
-  toolbarTransitionUntil = performance.now() + 220;
+  toolbarReducedAccum = 0;
+  applyToolbarOffset(measureToolbarHeight());
 }
 
 function resetListToolbarAutoHide() {
+  toolbarReducedAccum = 0;
   showListToolbar();
   toolbarLastScrollTop = null;
+  requestAnimationFrame(() => {
+    if (toolbarLastScrollTop !== null) return;
+    const scroller = screenScroller();
+    if (scroller) toolbarLastScrollTop = Math.max(0, scroller.scrollTop);
+  });
 }
 
 function updateListToolbarAutoHide() {
@@ -2978,31 +3009,30 @@ function updateListToolbarAutoHide() {
     toolbarScrollFrame = 0;
     const scroller = screenScroller();
     if (!scroller) return;
-    const top = Math.max(0, scroller.scrollTop);
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const top = Math.min(max, Math.max(0, scroller.scrollTop));
     if (toolbarLastScrollTop == null) {
       toolbarLastScrollTop = top;
       return;
     }
     const delta = top - toolbarLastScrollTop;
     toolbarLastScrollTop = top;
-    if (performance.now() < toolbarTransitionUntil) {
-      toolbarHideAccum = 0;
-      toolbarRevealAccum = 0;
-      return;
-    }
     if (!toolbarAutoHideEligible() || top <= 0) {
       showListToolbar();
       return;
     }
-    if (delta > 0) {
-      toolbarHideAccum += delta;
-      toolbarRevealAccum = 0;
-      if (!toolbarAutoHidden && toolbarHideAccum >= TOOLBAR_HIDE_AFTER) hideListToolbar();
-    } else if (delta < 0) {
-      toolbarRevealAccum += -delta;
-      toolbarHideAccum = 0;
-      if (toolbarAutoHidden && toolbarRevealAccum >= TOOLBAR_REVEAL_AFTER) showListToolbar();
+    if (delta === 0) return;
+    if (MOTION_REDUCED.matches) {
+      if (delta > 0) {
+        toolbarReducedAccum = Math.max(0, toolbarReducedAccum) + delta;
+        if (!toolbarAutoHidden && toolbarReducedAccum >= TOOLBAR_HIDE_AFTER) hideListToolbar();
+      } else {
+        toolbarReducedAccum = Math.min(0, toolbarReducedAccum) + delta;
+        if (toolbarAutoHidden && -toolbarReducedAccum >= TOOLBAR_HIDE_AFTER) showListToolbar();
+      }
+      return;
     }
+    applyToolbarOffset(toolbarOffset + delta);
   });
 }
 
@@ -4531,6 +4561,7 @@ function renderMain() {
   const sortBar = $('#sort-bar');
   // Relevance-ranked search owns the order, so the Sort/Order bar steps aside.
   sortBar.hidden = view === 'home' || Boolean(state.search);
+  applyToolbarOffset(toolbarOffset);
   syncSortFieldOptions(view);
   if (!sortBar.hidden) {
     const sort = effectiveSort(view);
@@ -7720,9 +7751,10 @@ function ensureNoteRowVisible(row) {
   const sticky = pageScroll
     ? (document.body.dataset.screen === 'home' ? $('.sidebar-top') : $('.main-top'))
     : (scroller.classList.contains('sidebar') ? scroller.querySelector('.sidebar-top') : null);
-  let top = (pageScroll ? 0 : scrollerRect.top) + 8;
+  const toolbarSpace = (pageScroll || scroller.id === 'content') ? toolbarVisibleHeight() : 0;
+  let top = (pageScroll ? 0 : scrollerRect.top) + toolbarSpace + 8;
   if (sticky && sticky.getBoundingClientRect().bottom > (pageScroll ? 0 : scrollerRect.top)) {
-    top = sticky.getBoundingClientRect().bottom + 8;
+    top = sticky.getBoundingClientRect().bottom + toolbarSpace + 8;
   }
   const bottom = pageScroll ? document.documentElement.clientHeight - 8 : scrollerRect.bottom - 8;
   const rect = row.getBoundingClientRect();
