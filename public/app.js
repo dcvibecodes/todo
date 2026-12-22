@@ -3,8 +3,33 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-if (window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+let pdfJsPromise = null;
+function ensurePdfJs() {
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+    return Promise.resolve(window.pdfjsLib);
+  }
+  if (!pdfJsPromise) {
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/vendor/pdfjs/pdf.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (window.pdfjsLib) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else {
+          reject(new Error('PDF preview is unavailable'));
+        }
+      };
+      script.onerror = () => {
+        pdfJsPromise = null;
+        reject(new Error('PDF preview is unavailable'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return pdfJsPromise;
 }
 const ICON = (name, cls = 'ic') => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
 const viewState = window.TodoViewState;
@@ -6586,10 +6611,6 @@ async function renderPdfPage() {
 
 async function openPdfPreview(file) {
   if (!file || !file.id) return;
-  if (!window.pdfjsLib) {
-    toast('PDF preview is unavailable');
-    return;
-  }
   const { title, count, status, canvas, download, body } = pdfViewerElements();
   closePdfViewer();
   const viewer = {
@@ -6614,6 +6635,7 @@ async function openPdfPreview(file) {
   syncPdfToolbar();
   openSheet('#pdf-sheet');
   try {
+    await ensurePdfJs();
     const res = await fetch('/api/files/' + file.id + '/preview', { credentials: 'same-origin' });
     if (!res.ok) {
       let data = {};
@@ -6622,7 +6644,7 @@ async function openPdfPreview(file) {
     }
     const data = await res.arrayBuffer();
     if (pdfViewer !== viewer) return;
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(data) }).promise;
     if (pdfViewer !== viewer) {
       try { pdf.destroy(); } catch { /* ignore */ }
       return;

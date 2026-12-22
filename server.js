@@ -1888,6 +1888,8 @@ async function main() {
     setHeaders(res, filePath) {
       if (/(?:sw\.js|index\.html|manifest\.webmanifest|fuzzy-search\.js|app\.js|styles\.css)$/.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache');
+      } else if (/\/fonts\/|\/vendor\/pdfjs\//.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
       }
     },
   }));
