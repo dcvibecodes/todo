@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.23.0
+
+- **In-app update prompt with a real full reload** - The page now exposes its version through `<meta name="app-version">` (filled from `package.json`) and polls the public `GET /api/version` endpoint (`Cache-Control: no-store`) at load, on visibility/focus/pageshow/online, and every 60 seconds. When the server version differs, an in-app **Workspace updated** dialog offers **Reload now** and **Later** (Escape dismisses) and warns that reloading clears unsent text; it never auto-reloads. Later keeps a persistent **Update ready — Reload** pill. Reload now registers `/sw.js?v=<new version>`, activates any waiting service worker, waits briefly for `controllerchange`, then performs a full `location.reload()` without unregistering the service worker.
+- **Tests** - `npm test` runs `node --check` on the client files plus the full node test suite (104 passing, 2 skipped).
+
 ## What's New in v5.22.1
 
 - **Smoother scroll-linked toolbar** - The toolbar hot path now matches Relay's cached title-height approach: the toolbar height, DOM references and active bar are measured only when visibility or the layout changes, and each scroll frame writes a single `--toolbar-offset` variable on the sticky header (inherited only by the header/toolbar, not the whole card list). No per-frame `getBoundingClientRect` or forced style/layout pass, so the bar tracks the finger without dropped frames on long lists.

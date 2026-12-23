@@ -58,7 +58,8 @@ function versionAssetUrls(source) {
   return out;
 }
 
-const INDEX_HTML = versionAssetUrls(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8'));
+const INDEX_HTML = versionAssetUrls(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8'))
+  .replace(/__APP_VERSION__/g, VERSION);
 const SERVICE_WORKER_JS = versionAssetUrls(
   fs.readFileSync(path.join(PUBLIC_DIR, 'sw.js'), 'utf8')
 ).replace(/__ASSET_VERSION__/g, ASSET_VERSION);
@@ -1976,6 +1977,11 @@ async function main() {
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, version: VERSION });
+  });
+
+  app.get('/api/version', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ version: VERSION });
   });
 
   app.get('/api/session', async (req, res) => {

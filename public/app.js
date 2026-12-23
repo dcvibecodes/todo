@@ -13367,4 +13367,122 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', syncSearchHeaderShift);
 }
 
+/* ---------------- App update prompt ---------------- */
+(function initAppUpdatePrompt() {
+  const meta = document.querySelector('meta[name="app-version"]');
+  const loadedVersion = meta ? String(meta.getAttribute('content') || '').trim() : '';
+  if (!loadedVersion) return;
+  const updateState = { version: '', dismissed: false, checking: false, reloading: false, overlay: null, ready: null };
+  function ensureUi() {
+    if (updateState.overlay) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'app-update-overlay';
+    overlay.hidden = true;
+    overlay.innerHTML = '<div class="app-update-card" role="alertdialog" aria-modal="true" aria-labelledby="app-update-title" aria-describedby="app-update-desc">' +
+      '<h2 id="app-update-title">Workspace updated</h2>' +
+      '<p id="app-update-desc">A new version is ready. Reload to get the latest features and fixes. If you are typing unsaved text, finish it first — reloading clears it.</p>' +
+      '<div class="app-update-actions"><button type="button" class="app-update-later">Later</button><button type="button" class="app-update-reload">Reload now</button></div></div>';
+    document.body.appendChild(overlay);
+    const ready = document.createElement('button');
+    ready.type = 'button';
+    ready.className = 'app-update-ready';
+    ready.hidden = true;
+    ready.textContent = 'Update ready — Reload';
+    document.body.appendChild(ready);
+    overlay.querySelector('.app-update-later').addEventListener('click', dismissPrompt);
+    overlay.querySelector('.app-update-reload').addEventListener('click', hardReload);
+    ready.addEventListener('click', hardReload);
+    updateState.overlay = overlay;
+    updateState.ready = ready;
+  }
+  function typingNow() {
+    const active = document.activeElement;
+    if (!active) return false;
+    const tag = active.tagName ? active.tagName.toLowerCase() : '';
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable === true;
+  }
+  function showPrompt(version) {
+    if (!version || String(version) === loadedVersion) return;
+    if (updateState.version && updateState.version !== String(version)) updateState.dismissed = false;
+    updateState.version = String(version);
+    ensureUi();
+    if (updateState.reloading) return;
+    if (updateState.dismissed) {
+      updateState.ready.hidden = false;
+      return;
+    }
+    updateState.overlay.hidden = false;
+    updateState.ready.hidden = true;
+    if (!typingNow()) {
+      const button = updateState.overlay.querySelector('.app-update-reload');
+      if (button) button.focus({ preventScroll: true });
+    }
+  }
+  function dismissPrompt() {
+    if (!updateState.overlay || updateState.overlay.hidden) return;
+    updateState.dismissed = true;
+    updateState.overlay.hidden = true;
+    updateState.ready.hidden = false;
+  }
+  function hardReload() {
+    if (updateState.reloading) return;
+    updateState.reloading = true;
+    ensureUi();
+    const reloadButton = updateState.overlay.querySelector('.app-update-reload');
+    if (reloadButton) { reloadButton.disabled = true; reloadButton.textContent = 'Reloading…'; }
+    if (updateState.ready) updateState.ready.disabled = true;
+    let reloaded = false;
+    const reload = () => { if (!reloaded) { reloaded = true; window.location.reload(); } };
+    const activateRegistration = (registration) => {
+      const skipWaiting = (worker) => {
+        if (!worker || typeof worker.postMessage !== 'function') return;
+        try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (error) { /* ignore */ }
+      };
+      if (registration.waiting) skipWaiting(registration.waiting);
+      const installing = registration.installing;
+      if (installing) {
+        if (installing.state === 'installed') skipWaiting(installing);
+        else if (typeof installing.addEventListener === 'function') {
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed') skipWaiting(installing);
+          });
+        }
+      }
+    };
+    if ('serviceWorker' in navigator) {
+      const targetVersion = updateState.version || loadedVersion;
+      const swUrl = '/sw.js' + (targetVersion ? '?v=' + encodeURIComponent(targetVersion) : '');
+      navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(reload, 40), { once: true });
+      navigator.serviceWorker.register(swUrl).then((registration) => {
+        activateRegistration(registration);
+        if (typeof registration.update === 'function') {
+          return registration.update().then(() => activateRegistration(registration)).catch(() => {});
+        }
+      }).catch(() => {});
+    }
+    window.setTimeout(reload, 1200);
+  }
+  function checkVersion() {
+    if (updateState.checking || updateState.reloading) return;
+    updateState.checking = true;
+    fetch('/api/version', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => { if (data && data.version) showPrompt(data.version); })
+      .catch(() => {})
+      .finally(() => { updateState.checking = false; });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && updateState.overlay && !updateState.overlay.hidden) {
+      event.preventDefault();
+      dismissPrompt();
+    }
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  window.addEventListener('focus', checkVersion);
+  window.addEventListener('pageshow', checkVersion);
+  window.addEventListener('online', checkVersion);
+  window.setInterval(() => { if (!document.hidden && !updateState.reloading) checkVersion(); }, 60000);
+  checkVersion();
+})();
+
 boot();
