@@ -2004,13 +2004,19 @@ body.selection-mode .item-move-control { display: none; }
 }
 
 /* Deleting collapses the row after the inline confirm. */
-.reminder.removing {
+.reminder.removing,
+.token-row.removing,
+.trash-item.removing,
+.storage-file.removing {
   overflow: hidden;
-  transition: height 0.22s ease, opacity 0.18s ease;
+  transition: height 0.22s ease, opacity 0.18s ease, border-bottom-width 0.22s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reminder.removing { transition: none; }
+  .reminder.removing,
+  .token-row.removing,
+  .trash-item.removing,
+  .storage-file.removing { transition: none; }
 }
 
 /* Keep the browser from changing the scroll position while a row collapses. */

@@ -187,4 +187,17 @@ test('token UI and update prompt carry the new controls and reload hardening', (
   assert.match(sw, /SKIP_WAITING/);
   assert.match(css, /token-loading-line/);
   assert.match(css, /token-access-panel/);
+  assert.match(js, /const ROW_COLLAPSE_MS = 220;/);
+  assert.match(js, /function collapseRowOut\(row, onFinished\)/);
+  assert.match(js, /row\.style\.height = `\$\{height\}px`/);
+  assert.match(js, /MOTION_REDUCED\.matches/);
+  assert.match(js, /const collapse = collapseRowOut\(row\);/);
+  assert.match(js, /await collapse\.done;/);
+  assert.match(js, /collapse\.cancel\(\);/);
+  assert.match(js, /const collapses = rows\.map\(\(row\) => collapseRowOut\(row\)\);/);
+  const trashSnippet = js.slice(js.indexOf("const row = remove.closest('.trash-item');"), js.indexOf("const row = remove.closest('.trash-item');") + 220);
+  assert.match(trashSnippet, /collapseRowOut\(row\)/);
+  assert.match(js, /const row = button\.closest\('\.storage-file'\);\s*const collapse = collapseRowOut\(row\);/);
+  assert.match(css, /\.reminder\.removing,\s*\.token-row\.removing,\s*\.trash-item\.removing,\s*\.storage-file\.removing/);
+  assert.match(css, /height 0\.22s ease, opacity 0\.18s ease, border-bottom-width 0\.22s ease/);
 });

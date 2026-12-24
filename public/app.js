@@ -3132,9 +3132,11 @@ async function deleteSelection() {
   button.disabled = true;
   const rows = $$('#content .reminder.is-selected');
   const groups = new Set(rows.map((row) => row.closest('.reminder-group')).filter(Boolean));
-  rows.forEach((row) => row.remove());
-  groups.forEach((group) => {
-    if (!group.querySelector('.reminder')) group.remove();
+  const collapses = rows.map((row) => collapseRowOut(row));
+  Promise.all(collapses.map((collapse) => collapse.done)).then(() => {
+    groups.forEach((group) => {
+      if (!group.querySelector('.reminder')) group.remove();
+    });
   });
   exitSelection();
   try {
@@ -3365,15 +3367,17 @@ function trashRow(item) {
       clearTimeout(remove._confirmTimer);
       remove.disabled = true;
       const row = remove.closest('.trash-item');
-      if (row) row.remove();
+      const collapse = collapseRowOut(row);
       try {
         await api(`/api/trash/${item.type}/${item.id}`, { method: 'DELETE' });
+        await collapse.done;
         state.storage = null;
         await loadState();
         render();
         await loadTrash();
         toast('Deleted permanently');
       } catch (err) {
+        collapse.cancel();
         await loadTrash();
         toast(err.message);
       }
@@ -7094,8 +7098,12 @@ async function deleteStorageFile(file, button) {
     }, INLINE_CONFIRM_MS);
     return;
   }
+  button.disabled = true;
+  const row = button.closest('.storage-file');
+  const collapse = collapseRowOut(row);
   try {
     await api('/api/attachments/' + file.id, { method: 'DELETE' });
+    await collapse.done;
     state.storage = null;
     await loadState();
     render();
@@ -7107,6 +7115,9 @@ async function deleteStorageFile(file, button) {
     });
     toast('File deleted');
   } catch (err) {
+    collapse.cancel();
+    button.disabled = false;
+    renderStorageSettings();
     toast(err.message);
   }
 }
@@ -9884,6 +9895,59 @@ function toggleParseSuggestion() {
 }
 
 const INLINE_CONFIRM_MS = 4000;
+const ROW_COLLAPSE_MS = 220;
+
+// Collapse a list row out of the layout before removing it. Mirrors the card
+// delete collapse (measured height + opacity) and can be cancelled so a failed
+// request restores the row in place.
+function collapseRowOut(row, onFinished) {
+  let resolveDone;
+  const done = new Promise((resolve) => { resolveDone = resolve; });
+  let settled = false;
+  let timer = null;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (row && row.isConnected) row.remove();
+    if (onFinished) onFinished();
+    resolveDone(true);
+  };
+  const cancel = () => {
+    if (settled) return false;
+    settled = true;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (row) {
+      row.classList.remove('removing');
+      row.style.height = '';
+      row.style.opacity = '';
+      row.style.borderBottomWidth = '';
+    }
+    resolveDone(false);
+    return true;
+  };
+  if (!row || !row.isConnected) {
+    finish();
+    return { done, cancel: () => false };
+  }
+  const height = row.offsetHeight;
+  row.style.height = `${height}px`;
+  row.classList.add('removing');
+  if (MOTION_REDUCED.matches) {
+    finish();
+    return { done, cancel };
+  }
+  requestAnimationFrame(() => {
+    if (settled) return;
+    row.style.height = '0px';
+    row.style.opacity = '0';
+    row.style.borderBottomWidth = '0px';
+  });
+  timer = setTimeout(finish, ROW_COLLAPSE_MS);
+  return { done, cancel };
+}
 let deleteArmed = false; // second tap confirms the item delete
 let deleteResetTimer = null;
 
@@ -11880,6 +11944,8 @@ function buildActiveTokenRow(token) {
     const cached = tokenCache && tokenCache.find((item) => item.id === token.id);
     const previous = cached ? { ...cached } : { ...token };
     if (!cached) return;
+    const activeList = row.parentNode;
+    const activeNext = row.nextElementSibling;
     const pendingRevokedAt = new Date().toISOString();
     cached.revoked_at = pendingRevokedAt;
     tokenAccessSnapshot.delete(token.id);
@@ -11893,23 +11959,32 @@ function buildActiveTokenRow(token) {
       metaNode.textContent = `revoking · ${tokenAccessSummary(cached)}`;
       metaNode.title = metaNode.textContent;
     }
+    const collapse = collapseRowOut(row);
     try {
       const result = await api('/api/tokens/' + token.id + '/revoke', { method: 'POST' });
       cached.revoked_at = (result && result.revoked_at) || pendingRevokedAt;
+      await collapse.done;
       const revokedRow = buildRevokedTokenRow(cached);
-      row.remove();
       const revokedList = $('#token-list-revoked');
       revokedList.append(revokedRow);
       updateRevokedHeading();
       updateSettingsDirty();
       toast('Token revoked');
     } catch (err) {
+      collapse.cancel();
       Object.assign(cached, previous);
+      tokenAccessSnapshot.delete(token.id);
       captureTokenSnapshotFor(previous);
       const restored = buildActiveTokenRow(previous);
+      if (row.isConnected) {
+        row.replaceWith(restored);
+      } else if (activeList) {
+        if (activeNext && activeNext.parentNode === activeList) activeList.insertBefore(restored, activeNext);
+        else activeList.append(restored);
+      }
       captureTokenSnapshotFor(previous);
-      row.replaceWith(restored);
       refreshRowAccessState(restored);
+      updateRevokedHeading();
       updateSettingsDirty();
       toast(err.message);
     }
@@ -11951,24 +12026,24 @@ function buildRevokedTokenRow(token) {
     if (index < 0) return;
     const previous = { ...tokenCache[index] };
     const list = row.parentNode;
-    const nextRow = row.nextSibling;
-    const revokedNext = row.nextElementSibling;
+    const nextRow = row.nextElementSibling;
     tokenCache.splice(index, 1);
     tokenAccessSnapshot.delete(token.id);
-    row.remove();
-    updateRevokedHeading();
-    updateSettingsDirty();
     deleteButton.disabled = true;
     deleteButton.textContent = 'Deleting…';
+    const collapse = collapseRowOut(row, () => updateRevokedHeading());
+    updateSettingsDirty();
     try {
       await api('/api/tokens/' + token.id, { method: 'DELETE' });
       toast('Token deleted');
     } catch (err) {
+      collapse.cancel();
       tokenCache.splice(Math.min(index, tokenCache.length), 0, previous);
       const restored = buildRevokedTokenRow(previous);
-      if (list) {
-        if (revokedNext && revokedNext.parentNode === list) list.insertBefore(restored, revokedNext);
-        else if (nextRow && nextRow.parentNode === list) list.insertBefore(restored, nextRow);
+      if (row.isConnected) {
+        row.replaceWith(restored);
+      } else if (list) {
+        if (nextRow && nextRow.parentNode === list) list.insertBefore(restored, nextRow);
         else list.append(restored);
       }
       updateRevokedHeading();

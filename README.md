@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.24.1
+
+- **Delete rows collapse smoothly** - API token rows now use Workspace's existing row-collapse motion when a revoked token is permanently deleted and when revoke moves a token out of the active group. Trash permanent delete, Storage largest-file delete and bulk-selection delete use the same measured height/opacity collapse while their requests run, cancel and restore the row on failure, and skip the animation under `prefers-reduced-motion`.
+- **Tests** - `npm test` covers the collapse helper usage and CSS selectors alongside the existing suite.
+
 ## What's New in v5.24.0
 
 - **API token management is clearer and faster** - Settings opens immediately from in-memory values; Storage and API tokens load in the background with a thin loading line. Existing tokens are a compact list (name, last used or revoked, one-line access summary, Access/Revoke) with an editor attached directly under the chosen key. Revoked keys move to a muted group below active keys and offer **Delete** permanently. Changes to existing-key access stay staged for the top **Save** and show a per-key Saved/Unsaved marker; revoking the same key while its editor has unsaved changes is blocked with an inline message, while other keys' drafts are untouched. Generate adds the new row locally; revoke and delete update only their own row optimistically and roll back on failure. Access is explained once, the new-key form is a separate block, and the one-time secret still appears only after generation.
