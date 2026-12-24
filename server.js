@@ -1031,6 +1031,7 @@ function denyToken(res) {
 
 
 const TOKEN_SCOPES = new Set([
+  'reminders:delete',
   'notes:read', 'notes:write', 'notes:delete',
   'docs:read', 'docs:write', 'docs:delete',
   'storage:read', 'search:read',
@@ -2171,11 +2172,12 @@ async function main() {
       return false;
     }
     if (method === 'DELETE') {
+      if (REMINDER_ID.test(route)) return tokenHas(token, 'reminders:delete');
       if (NOTE_ID.test(route)) return tokenHas(token, 'notes:delete');
       if (DOC_ID.test(route)) return tokenHas(token, 'docs:delete');
       if (LIST_ID.test(route)) return tokenHas(token, 'folders');
       if (/^\/attachments\/\d+$/.test(route)) {
-        return tokenHas(token, 'notes:delete') || tokenHas(token, 'docs:delete');
+        return tokenHas(token, 'reminders:delete') || tokenHas(token, 'notes:delete') || tokenHas(token, 'docs:delete');
       }
       return false;
     }
@@ -2202,7 +2204,7 @@ async function main() {
       backup: { read: true },
       batch: { write: true },
     } : {
-      reminders: { read: true, write: tokenReminderWrite(token), delete: false },
+      reminders: { read: true, write: tokenReminderWrite(token), delete: tokenHas(token, 'reminders:delete') },
       notes: {
         read: tokenHas(token, 'notes:read'),
         write: tokenHas(token, 'notes:write'),
@@ -2627,12 +2629,26 @@ async function main() {
     if (req.token) return denyToken(res);
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: 'Invalid token' });
+    const now = new Date().toISOString();
     const result = await db.run(
       'UPDATE personal_access_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
-      [new Date().toISOString(), id]
+      [now, id]
     );
     if (!result.changes) return res.status(404).json({ error: 'Token not found' });
-    res.json({ ok: true });
+    res.json({ ok: true, revoked_at: now });
+  });
+
+  app.delete('/api/tokens/:id', async (req, res) => {
+    if (req.token) return denyToken(res);
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid token' });
+    const row = await db.get('SELECT id, revoked_at FROM personal_access_tokens WHERE id = ?', [id]);
+    if (!row) return res.status(404).json({ error: 'Token not found' });
+    if (!row.revoked_at) return res.status(409).json({ error: 'Revoke the token before deleting it' });
+    await db.run('DELETE FROM token_idempotency_keys WHERE token_id = ?', [id]);
+    const result = await db.run('DELETE FROM personal_access_tokens WHERE id = ? AND revoked_at IS NOT NULL', [id]);
+    if (!result.changes) return res.status(409).json({ error: 'Revoke the token before deleting it' });
+    res.json({ ok: true, deleted: true, id });
   });
 
   // JSON backup in Settings. Secrets (password hash, VAPID keys, session
@@ -4928,7 +4944,8 @@ async function main() {
     );
     if (req.token) {
       if (file) {
-        const allowed = (file.owner_type === 'note' && tokenHas(req.token, 'notes:delete'))
+        const allowed = (file.owner_type === 'reminder' && tokenHas(req.token, 'reminders:delete'))
+          || (file.owner_type === 'note' && tokenHas(req.token, 'notes:delete'))
           || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:delete'));
         if (!allowed) return denyToken(res);
       }

@@ -3395,6 +3395,20 @@ body.sheet-open .sidebar {
 }
 
 .token-list { display: flex; flex-direction: column; gap: 6px; }
+.token-loading { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.token-loading .notify-hint { margin: 0; }
+.token-loading-line { position: relative; flex: none; width: 46px; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.token-loading-line::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: var(--accent); animation: token-loading-slide 1.05s ease-in-out infinite; }
+@keyframes token-loading-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { .token-loading-line::after { animation: none; left: 30%; width: 40%; transform: none; } }
+.token-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.token-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.token-row.is-revoked .token-info { opacity: 0.68; }
+.token-access-panel { flex-basis: 100%; padding-top: 6px; border-top: 1px dashed var(--line-soft); }
+.token-access-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: var(--text-2); }
+.token-access-title { font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.token-access-state { color: var(--text-3); font-size: 0.75rem; }
+.token-access-state.is-dirty { color: var(--text); font-weight: 550; }
 
 .token-row {
   display: flex;
@@ -3451,7 +3465,7 @@ body.sheet-open .sidebar {
 }
 
 .token-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-.token-meta { color: var(--text-3); font-size: 0.75rem; }
+.token-meta { display: block; color: var(--text-3); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .small-btn { padding: 6px 12px; min-height: 36px; font-size: 0.75rem; }
 
@@ -6308,6 +6322,8 @@ body.item-drag-active { user-select: none; cursor: grabbing; }
 }
 .app-update-actions button:disabled,
 .app-update-ready:disabled { opacity: 0.6; cursor: default; }
+.app-update-card .app-update-hint { margin-top: -4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); font-size: 0.8125rem; }
+.app-update-card .app-update-hint[hidden] { display: none; }
 .app-update-ready {
   position: fixed;
   top: calc(8px + env(safe-area-inset-top));

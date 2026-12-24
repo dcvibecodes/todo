@@ -1097,22 +1097,29 @@
           <p id="import-msg" class="form-msg" hidden></p>
           <p class="notify-hint">JSON backup includes folders, reminder history, note text and file metadata — <strong>not uploaded file bytes</strong>. Use Exports → Complete Download for a ZIP with every file, or back up <code>data/todo.db</code> and <code>data/uploads</code> together.</p>
         </div>
-        <div class="settings-group">
+        <div class="settings-group" id="api-tokens-group">
           <h3>API tokens</h3>
-          <p class="notify-hint">Tokens let your other agents work with items — no browser needed. Access is set per tenant below. Read + write covers adding and editing; delete is a separate destructive permission for Notes and Docs. Reminders tokens cannot delete. Folders, JSON backup and batch writes are separate opt-ins; settings and the password stay owner-only.</p>
+          <p class="notify-hint">Tokens let other agents work with your items without a browser. Read + write covers adding and editing; Delete is a separate permission for each tenant and can be combined with read-only or read + write. Changes to an existing key’s access apply with <strong>Save</strong> at the top. Settings, password and key management stay owner-only.</p>
+          <h4 class="settings-subhead">Existing tokens</h4>
+          <div id="token-loading" class="token-loading" hidden>
+            <span class="token-loading-line" aria-hidden="true"></span>
+            <span class="notify-hint">Loading tokens…</span>
+          </div>
+          <div id="token-list" class="token-list"></div>
+          <h4 class="settings-subhead" id="token-revoked-heading" hidden>Revoked tokens</h4>
+          <div id="token-list-revoked" class="token-list"></div>
+          <h4 class="settings-subhead">Create a token</h4>
           <label class="settings-row" for="token-name">
             <span>Name</span>
             <input id="token-name" type="text" placeholder="e.g. friday-agent" maxlength="80" autocomplete="off">
           </label>
           <div id="token-access-new" class="token-access-grid"></div>
-          <p class="notify-hint">Read + write covers adding and editing. Delete is a separate, destructive permission for Notes and Docs; Reminders tokens cannot delete items. Storage and Search are read-only extras. Folders, Backup and Batch writes are separate opt-ins and can be added to an existing token. Access edits are staged here; use the Save button at the top to apply them.</p>
           <button type="button" id="token-generate" class="primary-btn">Generate token</button>
           <div id="token-once" class="token-once" hidden>
             <p class="notify-hint"><strong>Copy it now — it will never be shown again.</strong></p>
             <p id="token-value" class="token-value"></p>
             <button type="button" id="token-copy" class="secondary-btn">Copy</button>
           </div>
-          <div id="token-list" class="token-list"></div>
           <details class="token-examples">
             <summary>curl examples</summary>
             <pre id="token-examples">export TOKEN=YOUR_TOKEN
