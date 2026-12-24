@@ -1386,10 +1386,47 @@ async function boot() {
     if (!session.authenticated) return showAuth();
     await enterAuthenticatedApp(session);
   } catch (err) {
-    // Replace skeletons with real (empty) views so the screen never hangs on them.
-    if (state.authenticated) render();
-    toast(err.message);
+    // Never paint the empty "A fresh start" state on a failed first load —
+    // that made a slow/aborted /api/state response look like lost data.
+    if (state.authenticated) showLoadError(err);
+    else toast(err.message);
   }
+}
+
+function showLoadError(err) {
+  state.authenticated = true;
+  document.body.classList.remove('app-loading');
+  $('#auth').hidden = true;
+  $('#shell').hidden = false;
+  document.body.dataset.screen = 'detail';
+  const content = $('#content');
+  if (!content) return;
+  const message = err && err.message ? err.message : 'The connection timed out or dropped.';
+  const retry = el('button', {
+    type: 'button',
+    class: 'primary-btn',
+    text: 'Try again',
+    onclick: async () => {
+      showAppLoading();
+      try {
+        await loadState();
+        lastResumeRefreshAt = Date.now();
+        showApp();
+        syncPushState();
+        if (!state.needsUsername) syncDeviceZone();
+        updateUsernameGate();
+      } catch (nextErr) {
+        showLoadError(nextErr);
+      }
+    },
+  });
+  content.replaceChildren(el('div', { class: 'empty load-error' }, [
+    el('h3', { class: 'empty-heading', text: 'Could not load Workspace' }),
+    el('p', { text: 'Your items are safe. The connection to the server timed out or dropped.' }),
+    el('p', { class: 'notify-hint', text: message }),
+    retry,
+  ]));
+  toast('Could not load Workspace — try again');
 }
 
 function hideUsernameGate() {
@@ -1444,6 +1481,7 @@ async function enterAuthenticatedApp(session) {
   state.vapidPublicKey = session.vapidPublicKey;
   showAppLoading();
   await loadState();
+  lastResumeRefreshAt = Date.now();
   showApp();
   syncPushState();
   if (!state.needsUsername) syncDeviceZone();
@@ -4689,13 +4727,6 @@ function renderMain() {
     content.append(group);
   }
 
-  if (!state.lists.length) {
-    content.append(el('button', {
-      class: 'toggle-completed',
-      text: 'Create a folder to start adding items',
-      onclick: () => openListSheet(null),
-    }));
-  }
   syncNoteExpanders();
 }
 
@@ -14665,8 +14696,15 @@ function resumeStateSignature() {
   });
 }
 
+let lastResumeRefreshAt = 0;
 async function refreshOnResume() {
   if (!state.authenticated) return;
+  // focus + visibilitychange often fire together when returning to the tab.
+  // /api/state is the app's heaviest response; throttle resume refreshes so
+  // switching apps does not queue overlapping ~400 KB downloads.
+  const now = Date.now();
+  if (now - lastResumeRefreshAt < 20000) return;
+  lastResumeRefreshAt = now;
   checkDayRollover();
   const before = resumeStateSignature();
   try {

@@ -2,6 +2,13 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.26.3
+
+- **No false empty Workspace on a failed load** - A failed or aborted first `/api/state` request previously rendered the empty "A fresh start / No folders yet" state, making slow loads look like lost data. It now shows **Could not load Workspace** with a **Try again** button and keeps the data-safe message; retry loads the real items.
+- **Removed the misleading reminders-only folder prompt** - "Create a folder to start adding items" appeared only in Reminders and is gone.
+- **Throttled resume refreshes** - Focus + visibilitychange no longer fire overlapping ~400 KB `/api/state` downloads when switching apps/tabs; resume refresh is limited to once per 20 seconds.
+- **Tests** - Added `test/load-state-ui.test.js`; Playwright simulated an aborted `/api/state` request, verified the error + retry state (no fresh-start text) and successful recovery.
+
 ## What's New in v5.26.2
 
 - **Search result clicks stay in search** - Clicks inside the results content (`#content` while a search is active) are exempt from the search outside-click handler, so tapping a result card/action no longer clears the query and dumps you back on All.
