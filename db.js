@@ -214,6 +214,7 @@ async function init() {
   await addReminderColumn('deleted_at', 'deleted_at TEXT');
   await addReminderColumn('manual_position', 'manual_position INTEGER');
   await addReminderColumn('in_progress_at', 'in_progress_at TEXT');
+  await addReminderColumn('notes_html', 'notes_html TEXT');
   // Per-occurrence history for recurring reminders. One row per
   // (reminder, scheduled occurrence): 'completed' | 'skipped' | 'exception'
   // (an occurrence-only edit waiting to fire). UNIQUE keeps history honest.
@@ -224,6 +225,7 @@ async function init() {
     status TEXT NOT NULL DEFAULT 'completed',
     title TEXT,
     notes TEXT,
+    notes_html TEXT,
     list_id INTEGER,
     urgent INTEGER,
     completed_at TEXT,
@@ -237,6 +239,9 @@ async function init() {
   }
   if (!occurrenceColumns.some((column) => column.name === 'urgent')) {
     await run('ALTER TABLE reminder_occurrences ADD COLUMN urgent INTEGER');
+  }
+  if (!occurrenceColumns.some((column) => column.name === 'notes_html')) {
+    await run('ALTER TABLE reminder_occurrences ADD COLUMN notes_html TEXT');
   }
   await run('CREATE INDEX IF NOT EXISTS idx_occurrences_reminder ON reminder_occurrences(reminder_id, occurrence_at)');
   // Personal access tokens for external agents. Only the SHA-256 hash is

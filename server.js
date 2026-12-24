@@ -35,6 +35,7 @@ const VERSIONED_ASSETS = [
   '/view-state.js',
   '/status-sync.js',
   '/paste-text.js',
+  '/rich-text.js',
 ];
 const ASSET_HASHES = Object.freeze(Object.fromEntries(VERSIONED_ASSETS.map((asset) => [
   asset,
@@ -73,7 +74,13 @@ function parseHighlight(value) {
   return HIGHLIGHTS.has(valueString) ? { ok: true, value: valueString } : { ok: false };
 }
 const NOTES_MAX = 50000;
+const NOTES_HTML_MAX = 300000;
 const NOTE_BODY_MAX = 200000;
+function cleanNotesHtml(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, NOTES_HTML_MAX) : null;
+}
 const TENANTS = new Set(['reminders', 'notes', 'docs']);
 const TRASH_RETENTION_DAYS = 30;
 const DOC_FORMAT_REGISTRY = [
@@ -1356,21 +1363,22 @@ async function completeReminder(id) {
   }
   const next = recurrence.firstFutureOccurrence(rule, reminder.due_at, zone, now);
   const exception = await db.get(
-    `SELECT title, notes, list_id, urgent FROM reminder_occurrences
+    `SELECT title, notes, notes_html, list_id, urgent FROM reminder_occurrences
      WHERE reminder_id = ? AND occurrence_at = ? AND status = 'exception'`,
     [id, reminder.due_at]
   );
   await db.run(`
     INSERT INTO reminder_occurrences
-      (reminder_id, occurrence_at, status, title, notes, list_id, urgent, completed_at, created_at)
-    VALUES (?, ?, 'completed', ?, ?, ?, ?, ?, ?)
+      (reminder_id, occurrence_at, status, title, notes, notes_html, list_id, urgent, completed_at, created_at)
+    VALUES (?, ?, 'completed', ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(reminder_id, occurrence_at) DO UPDATE SET
-      status = 'completed', title = excluded.title, notes = excluded.notes,
+      status = 'completed', title = excluded.title, notes = excluded.notes, notes_html = excluded.notes_html,
       list_id = excluded.list_id, urgent = excluded.urgent, completed_at = excluded.completed_at
   `, [
     id, reminder.due_at,
     exception ? exception.title : reminder.title,
     exception ? exception.notes : reminder.notes,
+    exception ? exception.notes_html : reminder.notes_html,
     exception && exception.list_id !== null && exception.list_id !== undefined ? exception.list_id : reminder.list_id,
     exception && exception.urgent !== null && exception.urgent !== undefined ? exception.urgent : reminder.urgent,
     now, now,
@@ -1454,7 +1462,7 @@ async function unskipOccurrence(id, occurrenceAt) {
     throw err;
   }
   const row = await db.get(
-    'SELECT status, title, notes, list_id, urgent FROM reminder_occurrences WHERE reminder_id = ? AND occurrence_at = ?',
+    'SELECT status, title, notes, notes_html, list_id, urgent FROM reminder_occurrences WHERE reminder_id = ? AND occurrence_at = ?',
     [id, occurrenceAt]
   );
   if (!row || row.status !== 'skipped') {
@@ -1466,7 +1474,7 @@ async function unskipOccurrence(id, occurrenceAt) {
   // A skipped row can still carry a this-occurrence edit (skipping only
   // flipped its status). Keep that edit by reverting to 'exception';
   // otherwise remove the row so the skipped date leaves the history.
-  const hasOverride = row.title !== null || row.notes !== null
+  const hasOverride = row.title !== null || row.notes !== null || row.notes_html !== null
     || (row.list_id !== null && row.list_id !== undefined)
     || (row.urgent !== null && row.urgent !== undefined);
   if (hasOverride) {
@@ -1526,7 +1534,7 @@ async function uncompleteOccurrence(id, occurrenceAt) {
     throw err;
   }
   const row = await db.get(
-    'SELECT status, title, notes, list_id, urgent FROM reminder_occurrences WHERE reminder_id = ? AND occurrence_at = ?',
+    'SELECT status, title, notes, notes_html, list_id, urgent FROM reminder_occurrences WHERE reminder_id = ? AND occurrence_at = ?',
     [id, occurrenceAt]
   );
   if (!row || row.status !== 'completed') {
@@ -1564,6 +1572,7 @@ async function uncompleteOccurrence(id, occurrenceAt) {
   const same = (a, b) => (a ?? null) === (b ?? null);
   const hasOverride = !same(row.title, reminder.title)
     || (row.notes || null) !== (reminder.notes || null)
+    || !same(row.notes_html, reminder.notes_html)
     || !same(row.list_id, reminder.list_id)
     || !same(row.urgent, reminder.urgent);
   if (hasOverride) {
@@ -2656,11 +2665,11 @@ async function main() {
   async function buildExportPayload(userId) {
     const settings = await getSettings();
     const lists = await db.all('SELECT id, name, color, sort_order, completed_retention, manual_order, manual_order_revision, tenant, created_at FROM lists ORDER BY tenant, sort_order, id');
-    const reminders = await db.all(`SELECT id, item_number, highlight, list_id, title, notes, due_at, has_time, completed,
+    const reminders = await db.all(`SELECT id, item_number, highlight, list_id, title, notes, notes_html, due_at, has_time, completed,
       completed_at, in_progress_at, urgent, repeat_rule, time_model, time_zone, snoozed_until,
       sort_order, manual_position, created_at, updated_at, revision FROM reminders WHERE deleted_at IS NULL ORDER BY id`);
     const occurrences = await db.all(
-      `SELECT reminder_id, occurrence_at, status, title, notes, list_id, urgent,
+      `SELECT reminder_id, occurrence_at, status, title, notes, notes_html, list_id, urgent,
          completed_at, created_at FROM reminder_occurrences ORDER BY id`
     );
     const notes = await db.all('SELECT id, item_number, highlight, folder_id, title, body, body_format, manual_position, created_at, updated_at FROM notes WHERE deleted_at IS NULL ORDER BY id');
@@ -2916,13 +2925,14 @@ async function main() {
       try {
         await db.run(`
           INSERT INTO reminders
-            (id, item_number, highlight, list_id, title, notes, due_at, has_time, completed, completed_at, in_progress_at, urgent,
+            (id, item_number, highlight, list_id, title, notes, notes_html, due_at, has_time, completed, completed_at, in_progress_at, urgent,
              repeat_rule, time_model, time_zone, snoozed_until, notified_at, last_push_at, push_count,
              sort_order, manual_position, created_at, updated_at, revision)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
         `, [
           reminder.id, itemNumber, parsedHighlight.value, reminder.list_id, String(reminder.title).slice(0, 500),
           String(reminder.notes || '').slice(0, NOTES_MAX),
+          cleanNotesHtml(reminder.notes_html),
           isoOrNull(reminder.due_at),
           reminder.has_time ? 1 : 0, reminder.completed ? 1 : 0,
           isoOrNull(reminder.completed_at),
@@ -2960,13 +2970,14 @@ async function main() {
           ? null : (occurrence.urgent ? 1 : 0);
         const inserted = await db.run(`
           INSERT INTO reminder_occurrences
-            (reminder_id, occurrence_at, status, title, notes, list_id, urgent, completed_at, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (reminder_id, occurrence_at, status, title, notes, notes_html, list_id, urgent, completed_at, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(reminder_id, occurrence_at) DO NOTHING
         `, [
           occurrence.reminder_id, isoOrNull(occurrence.occurrence_at), occurrence.status,
           typeof occurrence.title === 'string' ? occurrence.title.slice(0, 500) : null,
           typeof occurrence.notes === 'string' ? occurrence.notes.slice(0, NOTES_MAX) : null,
+          cleanNotesHtml(occurrence.notes_html),
           occurrenceList, occurrenceUrgent,
           isoOrNull(occurrence.completed_at),
           typeof occurrence.created_at === 'string' ? occurrence.created_at : new Date().toISOString(),
@@ -3342,7 +3353,7 @@ async function main() {
     });
   });
 
-  const REMINDER_COLUMNS = `id, item_number, highlight, list_id, title, notes, due_at, has_time, completed,
+  const REMINDER_COLUMNS = `id, item_number, highlight, list_id, title, notes, notes_html, due_at, has_time, completed,
     completed_at, in_progress_at, urgent, repeat_rule, time_model, time_zone, snoozed_until,
     notified_at, last_push_at, push_count, sort_order, manual_position, created_at, updated_at, revision`;
 
@@ -3556,7 +3567,7 @@ async function main() {
     if (!ids.length) return reminders;
     const placeholders = ids.map(() => '?').join(',');
     const exceptions = await db.all(
-      `SELECT reminder_id, occurrence_at, title, notes, list_id, urgent
+      `SELECT reminder_id, occurrence_at, title, notes, notes_html, list_id, urgent
        FROM reminder_occurrences WHERE status = 'exception' AND reminder_id IN (${placeholders})`,
       ids
     );
@@ -3566,6 +3577,9 @@ async function main() {
       if (!exception) continue;
       if (exception.title !== null && exception.title !== undefined) reminder.title = exception.title;
       if (exception.notes !== null && exception.notes !== undefined) reminder.notes = exception.notes;
+      if (exception.notes !== null && exception.notes !== undefined) {
+        reminder.notes_html = exception.notes_html === undefined ? null : exception.notes_html;
+      }
       if (exception.list_id) reminder.list_id = exception.list_id;
       if (exception.urgent !== null && exception.urgent !== undefined) reminder.urgent = exception.urgent;
       reminder.occurrence_edited = true;
@@ -5406,7 +5420,7 @@ async function main() {
   // and wrong types for write-profile token callers (naming the field).
   // parity=true resolves an omitted time_model from the owner's Settings
   // default instead of hardcoding 'fixed'. Throws {status, message}.
-  const CREATE_FIELDS = ['title', 'notes', 'list_id', 'list', 'due_at', 'has_time',
+  const CREATE_FIELDS = ['title', 'notes', 'notes_html', 'list_id', 'list', 'due_at', 'has_time',
     'urgent', 'repeat_rule', 'repeat', 'time_model', 'time_zone', 'device_zone',
     'idempotency_key', 'completed', 'highlight', 'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids'];
   function failWith(status, message) {
@@ -5424,6 +5438,7 @@ async function main() {
       };
       mustBe('title', (v) => typeof v === 'string');
       mustBe('notes', (v) => typeof v === 'string');
+      mustBe('notes_html', (v) => typeof v === 'string');
       mustBe('list_id', (v) => Number.isInteger(v) && v > 0);
       mustBe('list', (v) => typeof v === 'string');
       mustBe('due_at', (v) => v === null || typeof v === 'string');
@@ -5520,11 +5535,12 @@ async function main() {
     const manualPosition = await manualTopPosition('reminders', prep.listId);
     const result = await db.run(`
       INSERT INTO reminders
-        (list_id, title, notes, due_at, has_time, completed, completed_at, urgent,
+        (list_id, title, notes, notes_html, due_at, has_time, completed, completed_at, urgent,
          repeat_rule, time_model, time_zone, highlight, notified_at, last_push_at, push_count,
          sort_order, manual_position, created_at, updated_at, revision)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, 1)
-    `, [prep.listId, prep.title, text(body.notes, NOTES_MAX), prep.dueAt, prep.hasTime,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?, ?, ?, 1)
+    `, [prep.listId, prep.title, text(body.notes, NOTES_MAX), cleanNotesHtml(body.notes_html),
+      prep.dueAt, prep.hasTime,
       prep.completed, prep.completed ? now : null,
       prep.urgent, recurrence.encodeRepeatRule(prep.rule), prep.timeModel, prep.timeZone,
       prep.highlight, notifiedAt,
@@ -5597,7 +5613,7 @@ async function main() {
   // ---- Write-profile token mutation helpers ----
   // Strict validation for token callers: unknown fields and wrong types are
   // rejected naming the field. Session behavior (coercion) is untouched.
-  const PATCH_FIELDS = ['title', 'notes', 'list_id', 'due_at', 'has_time', 'urgent', 'in_progress',
+  const PATCH_FIELDS = ['title', 'notes', 'notes_html', 'list_id', 'due_at', 'has_time', 'urgent', 'in_progress',
     'repeat_rule', 'repeat', 'time_model', 'time_zone', 'completed', 'snoozed_until', 'highlight',
     'scope', 'occurrence_at', 'base_revision', 'base_epoch',
     'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids'];
@@ -5616,6 +5632,7 @@ async function main() {
     };
     mustBe('title', (v) => typeof v === 'string');
     mustBe('notes', (v) => typeof v === 'string');
+    mustBe('notes_html', (v) => typeof v === 'string');
     mustBe('list_id', (v) => Number.isInteger(v) && v > 0);
     mustBe('due_at', (v) => v === null || typeof v === 'string');
     mustBe('has_time', (v) => typeof v === 'boolean');
@@ -5737,6 +5754,10 @@ async function main() {
             return { status: err.status || 400, body: { error: err.message } };
           }
         }
+        const notesTouched = nextNotes !== undefined || body.notes_html !== undefined;
+        const nextNotesHtml = body.notes_html !== undefined
+          ? cleanNotesHtml(body.notes_html)
+          : (nextNotes !== undefined ? null : undefined);
         const currentRule = parseRuleColumn(current.repeat_rule);
         const recurring = recurrence.isRecurringRule(currentRule);
 
@@ -5744,7 +5765,7 @@ async function main() {
           if (!recurring || !current.due_at) {
             return { status: 400, body: { error: 'Only dated repeating items have occurrences to edit' } };
           }
-          const allowed = ['title', 'notes', 'list_id', 'urgent'];
+          const allowed = ['title', 'notes', 'notes_html', 'list_id', 'urgent'];
           const provided = Object.keys(body).filter((k) => !['scope', 'base_revision', 'base_epoch'].includes(k));
           if (provided.some((k) => !allowed.includes(k))) {
             return { status: 400, body: { error: 'Date changes apply to the whole series — edit those with scope "series"' } };
@@ -5752,13 +5773,16 @@ async function main() {
           if (!provided.length) return { status: 400, body: { error: 'Nothing to update' } };
           const revGuard = await guardRevision(current, body.base_revision);
           if (revGuard) return revGuard;
-          const overrides = { title: null, notes: null, list_id: null, urgent: null };
+          const overrides = { title: null, notes: null, notes_html: null, list_id: null, urgent: null };
           if (body.title !== undefined) {
             const title = text(body.title, 500);
             if (!title) return { status: 400, body: { error: 'Title is required' } };
             overrides.title = title;
           }
-          if (nextNotes !== undefined) overrides.notes = text(nextNotes, NOTES_MAX);
+          if (notesTouched) {
+            overrides.notes = text(nextNotes !== undefined ? nextNotes : current.notes, NOTES_MAX);
+            overrides.notes_html = nextNotesHtml === undefined ? null : nextNotesHtml;
+          }
           if (body.list_id !== undefined) {
             const list = await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [body.list_id]);
             if (!list) return { status: 400, body: { error: 'Choose a valid list' } };
@@ -5767,12 +5791,12 @@ async function main() {
           if (body.urgent !== undefined) overrides.urgent = body.urgent ? 1 : 0;
           const now = new Date().toISOString();
           await db.run(`
-            INSERT INTO reminder_occurrences (reminder_id, occurrence_at, status, title, notes, list_id, urgent, created_at)
-            VALUES (?, ?, 'exception', ?, ?, ?, ?, ?)
+            INSERT INTO reminder_occurrences (reminder_id, occurrence_at, status, title, notes, notes_html, list_id, urgent, created_at)
+            VALUES (?, ?, 'exception', ?, ?, ?, ?, ?, ?)
             ON CONFLICT(reminder_id, occurrence_at) DO UPDATE SET
-              status = 'exception', title = excluded.title, notes = excluded.notes,
+              status = 'exception', title = excluded.title, notes = excluded.notes, notes_html = excluded.notes_html,
               list_id = excluded.list_id, urgent = excluded.urgent
-          `, [id, current.due_at, overrides.title, overrides.notes, overrides.list_id, overrides.urgent, now]);
+          `, [id, current.due_at, overrides.title, overrides.notes, overrides.notes_html, overrides.list_id, overrides.urgent, now]);
           await db.run('UPDATE reminders SET updated_at = ?, revision = revision + 1 WHERE id = ?',
             [now, id]);
           const reminder = await loadReminder(id);
@@ -5791,9 +5815,11 @@ async function main() {
           fields.push('title = ?');
           params.push(title);
         }
-        if (nextNotes !== undefined) {
+        if (notesTouched) {
           fields.push('notes = ?');
-          params.push(text(nextNotes, NOTES_MAX));
+          params.push(text(nextNotes !== undefined ? nextNotes : current.notes, NOTES_MAX));
+          fields.push('notes_html = ?');
+          params.push(nextNotesHtml === undefined ? null : nextNotesHtml);
         }
         if (body.list_id !== undefined) {
           const list = await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [body.list_id]);
@@ -5973,7 +5999,7 @@ async function main() {
       if (!recurring || !current.due_at) {
         return res.status(400).json({ error: 'Only dated repeating items have occurrences to edit' });
       }
-      const allowed = ['title', 'notes', 'list_id', 'urgent'];
+      const allowed = ['title', 'notes', 'notes_html', 'list_id', 'urgent'];
       // device_zone is a settings echo the client always saves alongside;
       // it is not an occurrence-readable field, so ignore it rather than
       // failing every "This occurrence" edit.
@@ -5983,13 +6009,16 @@ async function main() {
         return res.status(400).json({ error: 'Date changes apply to the whole series — edit those with scope "series"' });
       }
       if (!provided.length) return res.status(400).json({ error: 'Nothing to update' });
-      const overrides = { title: null, notes: null, list_id: null, urgent: null };
+      const overrides = { title: null, notes: null, notes_html: null, list_id: null, urgent: null };
       if (req.body.title !== undefined) {
         const title = text(req.body.title, 500);
         if (!title) return res.status(400).json({ error: 'Title is required' });
         overrides.title = title;
       }
-      if (req.body.notes !== undefined) overrides.notes = text(req.body.notes, NOTES_MAX);
+      if (req.body.notes !== undefined || req.body.notes_html !== undefined) {
+        overrides.notes = text(req.body.notes !== undefined ? req.body.notes : current.notes, NOTES_MAX);
+        overrides.notes_html = req.body.notes_html !== undefined ? cleanNotesHtml(req.body.notes_html) : null;
+      }
       if (req.body.list_id !== undefined) {
         const listId = parseId(req.body.list_id);
         const list = listId ? await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [listId]) : null;
@@ -5999,12 +6028,12 @@ async function main() {
       if (req.body.urgent !== undefined) overrides.urgent = req.body.urgent ? 1 : 0;
       const now = new Date().toISOString();
       await db.run(`
-        INSERT INTO reminder_occurrences (reminder_id, occurrence_at, status, title, notes, list_id, urgent, created_at)
-        VALUES (?, ?, 'exception', ?, ?, ?, ?, ?)
+        INSERT INTO reminder_occurrences (reminder_id, occurrence_at, status, title, notes, notes_html, list_id, urgent, created_at)
+        VALUES (?, ?, 'exception', ?, ?, ?, ?, ?, ?)
         ON CONFLICT(reminder_id, occurrence_at) DO UPDATE SET
-          status = 'exception', title = excluded.title, notes = excluded.notes,
+          status = 'exception', title = excluded.title, notes = excluded.notes, notes_html = excluded.notes_html,
           list_id = excluded.list_id, urgent = excluded.urgent
-      `, [id, current.due_at, overrides.title, overrides.notes, overrides.list_id, overrides.urgent, now]);
+      `, [id, current.due_at, overrides.title, overrides.notes, overrides.notes_html, overrides.list_id, overrides.urgent, now]);
       await db.run('UPDATE reminders SET updated_at = ?, revision = revision + 1 WHERE id = ?',
         [now, id]);
       return res.json({ ok: true, occurrenceEdited: true });
@@ -6021,9 +6050,13 @@ async function main() {
       params.push(title);
     }
 
-    if (req.body.notes !== undefined) {
-      fields.push('notes = ?');
-      params.push(text(req.body.notes, NOTES_MAX));
+    if (req.body.notes !== undefined || req.body.notes_html !== undefined) {
+      if (req.body.notes !== undefined) {
+        fields.push('notes = ?');
+        params.push(text(req.body.notes, NOTES_MAX));
+      }
+      fields.push('notes_html = ?');
+      params.push(req.body.notes_html !== undefined ? cleanNotesHtml(req.body.notes_html) : null);
     }
 
     if (req.body.list_id !== undefined) {
@@ -6177,7 +6210,7 @@ async function main() {
 
   const BATCH_MAX_OPERATIONS = 100;
   const BATCH_REMINDER_UPDATE_FIELDS = new Set([
-    'title', 'notes', 'list_id', 'due_at', 'has_time', 'urgent', 'in_progress',
+    'title', 'notes', 'notes_html', 'list_id', 'due_at', 'has_time', 'urgent', 'in_progress',
     'repeat_rule', 'repeat', 'time_model', 'time_zone', 'scope',
     'base_revision', 'base_epoch',
     'linked_reminder_ids', 'linked_note_ids', 'linked_doc_ids',
@@ -6262,6 +6295,10 @@ async function main() {
         nextNotes = (await applyLinkedFields(data, current.notes)).notes;
       }
       if (nextNotes !== undefined) await validateInlineText(nextNotes);
+      const notesTouched = nextNotes !== undefined || data.notes_html !== undefined;
+      const nextNotesHtml = data.notes_html !== undefined
+        ? cleanNotesHtml(data.notes_html)
+        : (nextNotes !== undefined ? null : undefined);
 
       const settings = await getSettings();
       const fields = [];
@@ -6274,9 +6311,13 @@ async function main() {
         fields.push('title = ?');
         params.push(title);
       }
-      if (nextNotes !== undefined) {
-        fields.push('notes = ?');
-        params.push(text(nextNotes, NOTES_MAX));
+      if (notesTouched) {
+        if (nextNotes !== undefined) {
+          fields.push('notes = ?');
+          params.push(text(nextNotes, NOTES_MAX));
+        }
+        fields.push('notes_html = ?');
+        params.push(nextNotesHtml === undefined ? null : nextNotesHtml);
       }
       if (data.list_id !== undefined) {
         const list = await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [data.list_id]);

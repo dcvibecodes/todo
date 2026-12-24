@@ -1,11 +1,11 @@
 {
   "name": "todo",
-  "version": "5.24.1",
+  "version": "5.25.0",
   "description": "A self-hosted workspace for reminders, notes and documents",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --check public/app.js && node --check public/sw.js && node --test",
+    "test": "node --check public/app.js && node --check public/sw.js && node --check public/rich-text.js && node --test",
     "icons": "python3 generate-icons.py"
   },
   "license": "UNLICENSED",

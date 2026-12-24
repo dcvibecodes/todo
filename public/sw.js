@@ -9,6 +9,7 @@ const ASSETS = [
   '/view-state.js',
   '/status-sync.js',
   '/paste-text.js',
+  '/rich-text.js',
   '/vendor/pdfjs/pdf.min.js',
   '/vendor/pdfjs/pdf.worker.min.js',
   '/app.js',

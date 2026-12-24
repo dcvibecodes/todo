@@ -487,9 +487,15 @@
         <div id="e-more" class="e-more">
         <div class="e-more-inner">
         <div class="editor-fields">
-          <div id="e-notes" class="e-notes inline-text-field" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes and URL" data-placeholder="Notes &amp; URL"></div>
+          <div class="note-format-bar" id="e-format-bar" role="toolbar" aria-label="Reminder note formatting"></div>
+          <div id="e-note-link-row" class="note-link-row" hidden>
+            <input id="e-note-link-url" type="url" placeholder="https://example.com" autocomplete="off">
+            <button type="button" id="e-note-link-apply" class="mini-btn">Add link</button>
+            <button type="button" id="e-note-link-cancel" class="mini-btn">Cancel</button>
+          </div>
+          <div id="e-notes" class="e-notes inline-text-field rich-note" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes and URL" data-placeholder="Notes &amp; URL"></div>
           <div id="e-notes-links" class="ed-note-links" aria-label="Links in notes" hidden></div>
-          <p class="inline-link-hint">Type / to link an item</p>
+          <p class="note-editor-hint">Enter = new paragraph &middot; Shift+Enter or &#8629; button = line break &middot; Tab = indent list item &middot; Type / to link an item</p>
         </div>
 
         <div class="ed-section">
@@ -678,7 +684,7 @@
       <div class="sheet-body editor-body">
         <div class="editor-fields">
           <textarea id="n-title" class="e-title" placeholder="Note title" rows="1" maxlength="500" required autocomplete="off"></textarea>
-        <div class="note-format-bar" role="toolbar" aria-label="Note formatting">
+        <div class="note-format-bar" id="note-format-bar" role="toolbar" aria-label="Note formatting">
           <button type="button" class="note-format-btn" data-note-format="bold" aria-pressed="false" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
           <button type="button" class="note-format-btn" data-note-format="italic" aria-pressed="false" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
           <button type="button" class="note-format-btn" data-note-format="underline" aria-pressed="false" title="Underline (Ctrl+U)" aria-label="Underline"><span class="underline">U</span></button>
@@ -691,6 +697,7 @@
           <button type="button" class="note-format-btn" data-note-format="quote" aria-pressed="false" title="Blockquote" aria-label="Blockquote">&#8220;</button>
           <button type="button" class="note-format-btn" data-note-format="ul" aria-pressed="false" title="Bullet list" aria-label="Bullet list">&bull;</button>
           <button type="button" class="note-format-btn" data-note-format="ol" aria-pressed="false" title="Numbered list" aria-label="Numbered list">1.</button>
+          <button type="button" class="note-format-btn" data-note-format="table" title="Insert table" aria-label="Insert table"><svg class="ic"><use href="#i-table"/></svg></button>
           <button type="button" class="note-format-btn" data-note-format="link" aria-pressed="false" title="Add link" aria-label="Add link">Link</button>
           <button type="button" class="note-format-btn" data-note-format="linebreak" title="Line break (Shift+Enter)" aria-label="Line break">&#8629;</button>
         </div>
@@ -1259,6 +1266,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   <script src="/fuzzy-search.js"></script>
   <script src="/view-state.js"></script>
   <script src="/status-sync.js"></script>
+  <script src="/rich-text.js"></script>
   <script src="/paste-text.js"></script>
   <script src="/app.js"></script>
 </body>

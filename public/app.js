@@ -4888,6 +4888,15 @@ function renderDocsView(content, view) {
 function htmlToPlainText(html) {
   const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html');
   doc.querySelectorAll('br').forEach((node) => node.replaceWith('\n'));
+  doc.querySelectorAll('table').forEach((table) => {
+    const rows = [];
+    for (const row of Array.from(table.rows)) {
+      rows.push(Array.from(row.cells).map((cell) => (
+        (cell.textContent || '').replace(/\s+/g, ' ').trim()
+      )).join('\t'));
+    }
+    table.replaceWith(doc.createTextNode('\n' + rows.join('\n') + '\n'));
+  });
   doc.querySelectorAll('div,p,h1,h2,h3,li,blockquote').forEach((node) => node.append('\n'));
   return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -5035,6 +5044,17 @@ function inlineFieldValue(node) {
       out += wsLinkToken(link.split(':')[0], link.split(':')[1]);
       return;
     }
+    if (current.tagName === 'TABLE') {
+      ensureBreak();
+      for (const row of Array.from(current.rows || [])) {
+        Array.from(row.cells || []).forEach((cell, index) => {
+          if (index) out += '\t';
+          for (const child of Array.from(cell.childNodes)) walk(child);
+        });
+        out += '\n';
+      }
+      return;
+    }
     let sawBlock = false;
     for (const child of Array.from(current.childNodes)) {
       const block = isBlock(child);
@@ -5048,6 +5068,7 @@ function inlineFieldValue(node) {
 }
 
 function noteMarkdownHtml(value) {
+  if (window.WorkspaceRichText) return window.WorkspaceRichText.renderMarkdown(value);
   let html = escapeHtml(String(value || ''));
   html = html.replace(/^(#{1,3})[ \t]+(.+)$/gm, (match, hashes, text) => (
     `<span class="note-md-heading note-md-h${hashes.length}">${text}</span>`
@@ -5059,6 +5080,16 @@ function noteMarkdownHtml(value) {
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g,
     (match, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
   return html.replace(/\n/g, '<br>');
+}
+
+function noteMarkdownEditorHtml(value) {
+  const doc = new DOMParser().parseFromString(`<div>${noteMarkdownHtml(value)}</div>`, 'text/html');
+  for (const wrap of Array.from(doc.querySelectorAll('.note-table-scroll'))) {
+    const table = wrap.querySelector('table');
+    if (table) wrap.replaceWith(table);
+    else wrap.remove();
+  }
+  return doc.body.firstElementChild ? doc.body.firstElementChild.innerHTML : '';
 }
 
 function notePreText(node) {
@@ -5133,27 +5164,95 @@ function noteTextNodeHtml(node) {
   return escapeHtml(text).replace(/\n/g, '<br>');
 }
 
+function noteTableAlignment(node) {
+  const candidate = String(
+    node.getAttribute('data-align') || node.getAttribute('align') || ''
+  ).toLowerCase();
+  if (candidate === 'left' || candidate === 'center' || candidate === 'right') return candidate;
+  const cls = node.getAttribute('class') || '';
+  const match = /(?:^|\s)note-table-align-(left|center|right)(?:\s|$)/.exec(cls);
+  return match ? match[1] : '';
+}
+
+function noteTableCellSpan(node, name) {
+  const raw = Number(node.getAttribute(name));
+  return Number.isInteger(raw) && raw > 1 && raw <= 1000 ? raw : 0;
+}
+
+function noteTableMarkup(table, walk, wrap = true) {
+  const rowsHtml = [];
+  const renderRow = (tr) => {
+    const cells = [];
+    for (const cell of Array.from(tr.children)) {
+      const tag = cell.tagName;
+      if (tag !== 'TD' && tag !== 'TH') continue;
+      const align = noteTableAlignment(cell);
+      const attrs = [];
+      if (tag === 'TH') attrs.push(' scope="col"');
+      if (align) attrs.push(` class="note-table-align-${align}"`);
+      const colspan = noteTableCellSpan(cell, 'colspan');
+      const rowspan = noteTableCellSpan(cell, 'rowspan');
+      if (colspan) attrs.push(` colspan="${colspan}"`);
+      if (rowspan) attrs.push(` rowspan="${rowspan}"`);
+      let content = Array.from(cell.childNodes).map((child) => walk(child, true)).join('');
+      content = content.replace(/(?:<br>\s*)+$/, '');
+      cells.push(`<${tag.toLowerCase()}${attrs.join('')}>${content || '<br>'}</${tag.toLowerCase()}>`);
+    }
+    if (cells.length) rowsHtml.push(`<tr>${cells.join('')}</tr>`);
+  };
+  for (const child of Array.from(table.children)) {
+    if (child.tagName === 'TR') {
+      renderRow(child);
+    } else if (child.tagName === 'THEAD' || child.tagName === 'TBODY' || child.tagName === 'TFOOT') {
+      const before = rowsHtml.length;
+      const sectionRows = [];
+      for (const tr of Array.from(child.children)) {
+        if (tr.tagName !== 'TR') continue;
+        const marker = rowsHtml.length;
+        renderRow(tr);
+        if (rowsHtml.length > marker) sectionRows.push(rowsHtml.pop());
+      }
+      if (sectionRows.length) {
+        rowsHtml.splice(before, 0, `<${child.tagName.toLowerCase()}>${sectionRows.join('')}</${child.tagName.toLowerCase()}>`);
+      }
+    }
+  }
+  if (!rowsHtml.length) return '';
+  const html = `<table class="note-table">${rowsHtml.join('')}</table>`;
+  return wrap
+    ? `<div class="note-table-scroll" role="region" aria-label="Table" tabindex="0">${html}</div>`
+    : html;
+}
+
 function safeNoteHtml(value, preview = false) {
   const doc = new DOMParser().parseFromString(`<div>${String(value || '')}</div>`, 'text/html');
   const root = doc.body.firstElementChild;
   if (!root) return '';
-  const walk = (node) => {
+  const walk = (node, inCell = false) => {
     if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
+    if (tag === 'TABLE') {
+      return inCell ? '' : noteTableMarkup(node, walk, true);
+    }
+    if (tag === 'DIV' && !inCell && node.classList.contains('note-table-scroll')) {
+      const nested = node.querySelector(':scope > table');
+      return nested ? noteTableMarkup(nested, walk, true) : '';
+    }
+    if (tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT' || tag === 'TR' || tag === 'TD' || tag === 'TH') {
+      return '';
+    }
     if (tag === 'PRE') {
       const plain = escapeHtml(notePreText(node)).replace(/\n/g, '<br>');
       return preview ? plain : `<pre>${plain}</pre>`;
     }
-    const inner = Array.from(node.childNodes).map(walk).join('');
+    const inner = Array.from(node.childNodes).map((child) => walk(child, inCell)).join('');
     if (tag === 'BR') return '<br>';
     if (tag === 'B' || tag === 'STRONG') return `<strong>${inner}</strong>`;
     if (tag === 'I' || tag === 'EM') return `<em>${inner}</em>`;
     if (tag === 'U') return `<u>${inner}</u>`;
     if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') return `<s>${inner}</s>`;
-    if (tag === 'HR') return '<hr>';
-    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') return `<s>${inner}</s>`;
-    if (tag === 'HR') return preview ? '<br>' : '<hr>';
+    if (tag === 'HR') return inCell ? '' : (preview ? '<br>' : '<hr>');
     if (tag === 'A') {
       const link = node.getAttribute('data-ws-link') || '';
       if (/^(reminder|note|doc):\d+$/.test(link)) {
@@ -5164,25 +5263,27 @@ function safeNoteHtml(value, preview = false) {
       return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
     }
     if (tag === 'H1' || tag === 'H2' || tag === 'H3') {
+      if (inCell) return `<strong>${inner}</strong>`;
       return preview
         ? `<span class="note-md-heading note-md-h${tag[1]}">${inner}</span>`
         : `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
     }
     if (tag === 'CODE') return `<code>${inner}</code>`;
-    if (tag === 'BLOCKQUOTE') return `<blockquote>${inner}</blockquote>`;
+    if (tag === 'BLOCKQUOTE') return inCell ? inner : `<blockquote>${inner}</blockquote>`;
     if (tag === 'P' || tag === 'DIV') {
+      if (inCell) return inner ? `${inner}<br>` : '';
       if (!preview) return `<p>${inner}</p>`;
       const block = inner.replace(/(?:<br>\s*)+$/, '');
       return block ? `${block}<br>` : '<br>';
     }
     if (tag === 'UL' || tag === 'OL') {
-      return `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
+      return inCell ? inner : `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
     }
-    if (tag === 'LI') return `<li>${inner}</li>`;
+    if (tag === 'LI') return inCell ? `${inner}<br>` : `<li>${inner}</li>`;
     if (tag === 'SPAN') return `<span>${inner}</span>`;
     return inner;
   };
-  return Array.from(root.childNodes).map(walk).join('')
+  return Array.from(root.childNodes).map((node) => walk(node, false)).join('')
     .replace(/(?:\s*<br>){3,}/g, '<br><br>')
     .replace(/^(?:\s*<br>)+/, '')
     .replace(/(?:\s*<br>)+$/, '');
@@ -5192,16 +5293,27 @@ function normalizeNoteHtml(value) {
   const doc = new DOMParser().parseFromString(`<div>${String(value || '')}</div>`, 'text/html');
   const root = doc.body.firstElementChild;
   if (!root) return '';
-  const walk = (node) => {
+  const walk = (node, inCell = false) => {
     if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
+    if (tag === 'TABLE') {
+      return inCell ? '' : noteTableMarkup(node, walk, false);
+    }
+    if (tag === 'DIV' && !inCell && node.classList.contains('note-table-scroll')) {
+      const nested = node.querySelector(':scope > table');
+      return nested ? noteTableMarkup(nested, walk, false) : '';
+    }
+    if (tag === 'THEAD' || tag === 'TBODY' || tag === 'TFOOT' || tag === 'TR' || tag === 'TD' || tag === 'TH') {
+      return '';
+    }
     if (tag === 'PRE') return `<pre>${escapeHtml(notePreText(node))}</pre>`;
-    const inner = Array.from(node.childNodes).map(walk).join('');
+    const inner = Array.from(node.childNodes).map((child) => walk(child, inCell)).join('');
     if (tag === 'BR') return '<br>';
     if (tag === 'B' || tag === 'STRONG') return `<strong>${inner}</strong>`;
     if (tag === 'I' || tag === 'EM') return `<em>${inner}</em>`;
     if (tag === 'U') return `<u>${inner}</u>`;
+    if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') return `<s>${inner}</s>`;
     if (tag === 'A') {
       const link = node.getAttribute('data-ws-link') || '';
       if (/^(reminder|note|doc):\d+$/.test(link)) {
@@ -5212,19 +5324,23 @@ function normalizeNoteHtml(value) {
       return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
     }
     if (tag === 'H1' || tag === 'H2' || tag === 'H3') {
+      if (inCell) return `<strong>${inner}</strong>`;
       return `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
     }
     if (tag === 'CODE') return `<code>${inner}</code>`;
-    if (tag === 'BLOCKQUOTE') return `<blockquote>${inner}</blockquote>`;
-    if (tag === 'P' || tag === 'DIV') return `<p>${inner}</p>`;
-    if (tag === 'UL' || tag === 'OL') {
-      return `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
+    if (tag === 'BLOCKQUOTE') return inCell ? inner : `<blockquote>${inner}</blockquote>`;
+    if (tag === 'P' || tag === 'DIV') {
+      if (inCell) return inner ? `${inner}<br>` : '';
+      return `<p>${inner}</p>`;
     }
-    if (tag === 'LI') return `<li>${inner}</li>`;
+    if (tag === 'UL' || tag === 'OL') {
+      return inCell ? inner : `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
+    }
+    if (tag === 'LI') return inCell ? `${inner}<br>` : `<li>${inner}</li>`;
     if (tag === 'SPAN') return `<span>${inner}</span>`;
     return inner;
   };
-  return Array.from(root.childNodes).map(walk).join('')
+  return Array.from(root.childNodes).map((node) => walk(node, false)).join('')
     .replace(/\u200B/g, '')
     .replace(/(?:\s*<br>){3,}/g, '<br><br>')
     .replace(/^(?:\s*<br>)+/, '')
@@ -8009,20 +8125,22 @@ function reminderRow(reminder, options = {}) {
   }
   const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
   body.append(reminderTitle, meta);
-  if (reminder.notes) {
-    const parts = noteParts(reminder.notes);
-    if (parts.text) {
+  if (reminder.notes || reminder.notes_html) {
+    const parts = noteParts(reminder.notes || '');
+    const richBody = reminder.notes_html ? String(reminder.notes_html) : '';
+    if (parts.text || richBody) {
       const expanded = expandedNoteId === String(reminder.id);
       const preview = el('div', {
         class: 'reminder-note-preview',
-        html: inlineTokensHtml(parts.text),
+        html: richBody ? safeNoteHtml(richBody, true) : inlineTokensHtml(parts.text),
       });
       stripLinks(preview);
       const full = el('div', {
         class: 'reminder-note-full',
-        html: inlineTokensHtml(parts.text),
+        html: richBody ? safeNoteHtml(richBody, false) : inlineTokensHtml(parts.text),
       });
       linkifyElement(full);
+      if (richBody) decorateCodeBlocks(full);
       const note = el('div', {
         class: 'reminder-notes' + (expanded ? ' is-expanded' : ''),
       }, [preview, full]);
@@ -8166,9 +8284,10 @@ function reminderRow(reminder, options = {}) {
     onclick: async (event) => {
       event.stopPropagation();
       const note = inlinePlainText(reminder.notes || '').trim();
-      const htmlBody = note
+      const richBody = reminder.notes_html ? safeNoteHtml(reminder.notes_html, false) : '';
+      const htmlBody = richBody || (note
         ? `<div>${escapeHtml(note).replace(/\n/g, '<br>')}</div>`
-        : '';
+        : '');
       await copyRichItem(reminder.title, note, htmlBody);
     },
   });
@@ -9357,6 +9476,7 @@ function editorValues() {
   return {
     title: $('#e-title').value.trim(),
     notes: inlineFieldValue($('#e-notes')).trim(),
+    notesHtml: richReminderHtml($('#e-notes')),
     list: $('#e-list').value,
     dateOn,
     date: dateOn ? $('#e-date').value : '',
@@ -9556,7 +9676,10 @@ function openEditor(id) {
   $('#editor-heading').textContent = reminder ? 'Edit Item' : 'New Item';
   $('#e-title').value = reminder ? reminder.title : '';
   clearFieldError($('#e-title'), $('#e-title-error'));
-  setInlineField($('#e-notes'), reminder ? reminder.notes : '');
+  const reminderNoteEditor = richEditorFor($('#e-notes'));
+  resetRichEditor(reminderNoteEditor);
+  if (reminder && reminder.notes_html) $('#e-notes').innerHTML = normalizeNoteHtml(reminder.notes_html);
+  else setRichPlainText($('#e-notes'), reminder ? reminder.notes : '');
 
   const select = $('#e-list');
   select.replaceChildren();
@@ -9598,6 +9721,7 @@ function openEditor(id) {
   syncModelRows();
 
   const editing = Boolean(reminder);
+  $('#editor').classList.toggle('is-editing', editing);
   setEditorMode(editing);
   $('#e-completed').checked = editing && reminder.completed;
   syncRecordRows();
@@ -9680,6 +9804,7 @@ async function saveEditor(event) {
   const body = {
     title,
     notes: inlineFieldValue($('#e-notes')),
+    notes_html: richReminderHtml($('#e-notes')),
     list_id: listId,
     urgent: $('#e-urgent').checked,
     device_zone: deviceZone(),
@@ -10165,24 +10290,37 @@ function noteEditorFolderId() {
   return Number($('#n-folder').value) || (systemFolder('notes') ? systemFolder('notes').id : null);
 }
 
-let noteLinkRange = null;
-let noteSavedRange = null;
+const RICH_EDITORS = new Map();
 const NOTE_BLOCK_TAGS = /^(P|H[1-6]|DIV|BLOCKQUOTE|LI|FIGCAPTION)$/;
 
 try {
   document.execCommand('defaultParagraphSeparator', false, 'p');
 } catch { /* Safari can reject this command; the key handler still inserts paragraphs */ }
 
-function noteSelectedRange() {
+function richEditorFor(body) {
+  if (!body) return null;
+  if (!RICH_EDITORS.has(body)) {
+    RICH_EDITORS.set(body, {
+      body,
+      toolbar: null,
+      linkRow: null,
+      linkUrl: null,
+      savedRange: null,
+      linkRange: null,
+    });
+  }
+  return RICH_EDITORS.get(body);
+}
+
+function richSelectedRange(editor) {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
-  const body = $('#n-body');
-  if (!body || !body.contains(range.commonAncestorContainer)) return null;
+  if (!editor.body.contains(range.commonAncestorContainer)) return null;
   return range.cloneRange();
 }
 
-function restoreNoteRange(range) {
+function restoreRichRange(range) {
   if (!range) return;
   const selection = window.getSelection();
   selection.removeAllRanges();
@@ -10198,9 +10336,9 @@ const NOTE_FORMAT_COMMANDS = {
   ol: 'insertOrderedList',
 };
 
-function updateNoteFormatState() {
-  const body = $('#n-body');
-  if (!body) return;
+function updateRichFormatState(editor) {
+  if (!editor || !editor.body || !editor.toolbar) return;
+  const body = editor.body;
   const selection = window.getSelection();
   const inBody = Boolean(selection && selection.rangeCount && body.contains(selection.anchorNode));
   const active = {};
@@ -10228,19 +10366,19 @@ function updateNoteFormatState() {
     active.inlinecode = Boolean(element?.closest('code')) && !element?.closest('pre');
     active.code = Boolean(element?.closest('pre'));
     active.quote = Boolean(element?.closest('blockquote'));
+    active.table = Boolean(element?.closest('table'));
     if (active.link) active.underline = Boolean(element?.closest('u'));
   }
-  $$('.note-format-btn').forEach((button) => {
-    if (button.dataset.noteFormat === 'linebreak') return;
+  for (const button of Array.from(editor.toolbar.querySelectorAll('.note-format-btn'))) {
+    if (button.dataset.noteFormat === 'linebreak') continue;
     const isActive = Boolean(active[button.dataset.noteFormat]);
     button.classList.toggle('is-active', isActive);
     button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-  });
+  }
 }
 
-function toggleNoteBlock(tag) {
-  const body = $('#n-body');
-  if (!body) return;
+function toggleRichBlock(editor, tag) {
+  const body = editor.body;
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
@@ -10292,9 +10430,8 @@ function toggleNoteBlock(tag) {
   document.execCommand('formatBlock', false, `<${tag}>`);
 }
 
-function toggleInlineCode() {
-  const body = $('#n-body');
-  if (!body) return;
+function toggleRichInlineCode(editor) {
+  const body = editor.body;
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return;
   let node = selection.anchorNode;
@@ -10322,73 +10459,314 @@ function toggleInlineCode() {
   } catch { /* selection crosses blocks */ }
 }
 
-function applyNoteFormat(kind) {
-  const body = $('#n-body');
-  if (!body) return;
-  const saved = noteSavedRange;
+function richTableCell(node, body) {
+  const element = node && node.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  const cell = element?.closest('td, th');
+  return cell && body.contains(cell) ? cell : null;
+}
+
+function placeCaretInCell(cell) {
+  if (!cell) return;
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function insertRichTable(editor) {
+  const body = editor.body;
+  const rich = window.WorkspaceRichText;
+  if (!rich) return;
+  const saved = editor.savedRange;
   body.focus();
-  if (saved) restoreNoteRange(saved);
+  if (!richSelectedRange(editor) && saved && body.contains(saved.commonAncestorContainer)) restoreRichRange(saved);
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  if (!body.contains(range.commonAncestorContainer)) return;
+  let tableHtml = '';
+  if (!range.collapsed) {
+    const selected = rich.gridTableFromText(range.toString());
+    if (selected) tableHtml = selected;
+  }
+  if (!tableHtml) tableHtml = rich.tableSkeletonHtml();
+  if (!range.collapsed) {
+    if (!rich.gridTableFromText(range.toString())) range.collapse(false);
+    else range.deleteContents();
+  }
+  const template = document.createElement('template');
+  template.innerHTML = `${tableHtml}<p><br></p>`;
+  const table = template.content.querySelector('table');
+  const firstCell = table ? table.querySelector('th, td') : null;
+  range.insertNode(template.content);
+  editor.savedRange = null;
+  if (firstCell && firstCell.isConnected) placeCaretInCell(firstCell);
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+  updateRichFormatState(editor);
+}
+
+function applyRichFormat(editor, kind) {
+  const body = editor.body;
+  if (!body) return;
+  const saved = editor.savedRange;
+  body.focus();
+  if (!richSelectedRange(editor) && saved && body.contains(saved.commonAncestorContainer)) restoreRichRange(saved);
   if (kind === 'link') {
-    noteLinkRange = noteSelectedRange() || saved;
-    $('#note-link-url').value = '';
-    $('#note-link-row').hidden = false;
-    $('#note-link-url').focus();
+    editor.linkRange = richSelectedRange(editor) || saved;
+    editor.linkUrl.value = '';
+    editor.linkRow.hidden = false;
+    editor.linkUrl.focus();
+    return;
+  }
+  if (kind === 'table') {
+    insertRichTable(editor);
     return;
   }
   if (kind === 'linebreak') {
     if (!document.execCommand('insertLineBreak', false, null)) {
       document.execCommand('insertHTML', false, '<br>');
     }
-    requestAnimationFrame(updateNoteFormatState);
+    requestAnimationFrame(() => updateRichFormatState(editor));
     return;
   }
   if (kind === 'inlinecode') {
-    toggleInlineCode();
-    requestAnimationFrame(updateNoteFormatState);
+    toggleRichInlineCode(editor);
+    requestAnimationFrame(() => updateRichFormatState(editor));
     return;
   }
   if (kind === 'code' || kind === 'quote') {
-    toggleNoteBlock(kind === 'code' ? 'pre' : 'blockquote');
-    requestAnimationFrame(updateNoteFormatState);
+    toggleRichBlock(editor, kind === 'code' ? 'pre' : 'blockquote');
+    requestAnimationFrame(() => updateRichFormatState(editor));
     return;
   }
   if (kind === 'h1' || kind === 'h2' || kind === 'h3') {
     const current = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     document.execCommand('formatBlock', false, current === kind ? 'p' : `<${kind}>`);
-    requestAnimationFrame(updateNoteFormatState);
+    requestAnimationFrame(() => updateRichFormatState(editor));
     return;
   }
   const command = kind === 'ul' ? 'insertUnorderedList'
     : kind === 'ol' ? 'insertOrderedList'
       : kind === 'strike' ? 'strikeThrough' : kind;
   document.execCommand(command, false, null);
-  requestAnimationFrame(updateNoteFormatState);
+  requestAnimationFrame(() => updateRichFormatState(editor));
 }
 
-function applyNoteLink() {
-  const body = $('#n-body');
+function applyRichLink(editor) {
+  const body = editor.body;
   if (!body) return;
-  let url = $('#note-link-url').value.trim();
+  let url = editor.linkUrl.value.trim();
   if (!url) return;
   if (!/^(https?:\/\/|mailto:)/i.test(url)) url = 'https://' + url;
   body.focus();
   const link = document.createElement('a');
   link.href = url;
-  if (noteLinkRange && !noteLinkRange.collapsed) {
-    link.textContent = noteLinkRange.toString();
-    noteLinkRange.deleteContents();
-    noteLinkRange.insertNode(link);
+  if (editor.linkRange && !editor.linkRange.collapsed) {
+    link.textContent = editor.linkRange.toString();
+    editor.linkRange.deleteContents();
+    editor.linkRange.insertNode(link);
   } else {
     link.textContent = url;
-    if (noteLinkRange) {
-      noteLinkRange.insertNode(link);
-    } else {
-      body.append(link);
+    if (editor.linkRange) editor.linkRange.insertNode(link);
+    else body.append(link);
+  }
+  editor.linkRange = null;
+  editor.linkRow.hidden = true;
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+  requestAnimationFrame(() => updateRichFormatState(editor));
+}
+
+function insertLineBreakInRich(editor) {
+  if (!document.execCommand('insertLineBreak', false, null)) {
+    document.execCommand('insertHTML', false, '<br>');
+  }
+  requestAnimationFrame(() => updateRichFormatState(editor));
+}
+
+function handleRichTableKeydown(editor, event) {
+  const cell = richTableCell(event.target, editor.body);
+  if (!cell) return false;
+  if (event.key === 'Enter' && !event.altKey) {
+    event.preventDefault();
+    insertLineBreakInRich(editor);
+    return true;
+  }
+  if (event.key === 'Tab' && !event.altKey && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault();
+    const table = cell.closest('table');
+    if (!table) return true;
+    const cells = Array.from(table.querySelectorAll('th, td'));
+    const index = cells.indexOf(cell);
+    if (event.shiftKey) {
+      if (index > 0) placeCaretInCell(cells[index - 1]);
+      return true;
+    }
+    if (index >= 0 && index < cells.length - 1) {
+      placeCaretInCell(cells[index + 1]);
+      return true;
+    }
+    const tbody = table.tBodies[0] || table.appendChild(document.createElement('tbody'));
+    const lastRow = tbody.rows[tbody.rows.length - 1] || table.rows[table.rows.length - 1];
+    const columns = Math.max(1, table.rows[0] ? table.rows[0].cells.length : 1);
+    const row = document.createElement('tr');
+    for (let i = 0; i < columns; i += 1) {
+      const next = document.createElement('td');
+      next.innerHTML = '<br>';
+      row.append(next);
+    }
+    tbody.append(row);
+    placeCaretInCell(row.cells[0]);
+    editor.body.dispatchEvent(new Event('input', { bubbles: true }));
+    updateRichFormatState(editor);
+    return true;
+  }
+  return false;
+}
+
+function handleRichKeydown(editor, event) {
+  if (event.isComposing) return;
+  if (handleRichTableKeydown(editor, event)) return;
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const key = String(event.key || '').toLowerCase();
+    const shortcutFormat = { b: 'bold', i: 'italic', u: 'underline' }[key];
+    if (shortcutFormat) {
+      event.preventDefault();
+      applyRichFormat(editor, shortcutFormat);
+      return;
     }
   }
-  noteLinkRange = null;
-  $('#note-link-row').hidden = true;
-  requestAnimationFrame(updateNoteFormatState);
+  const body = editor.body;
+  if (event.key === 'Enter') {
+    if (event.shiftKey) {
+      event.preventDefault();
+      insertLineBreakInRich(editor);
+      return;
+    }
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    let node = selection.anchorNode;
+    let inBlock = false;
+    while (node && node !== body) {
+      if (node.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_TAGS.test(node.tagName)) {
+        inBlock = true;
+        break;
+      }
+      node = node.parentNode;
+    }
+    event.preventDefault();
+    if (!inBlock && body.textContent.trim()) {
+      document.execCommand('formatBlock', false, '<p>');
+    }
+    if (!document.execCommand('insertParagraph', false, null)) {
+      document.execCommand('insertHTML', false, '<p><br></p>');
+    }
+    requestAnimationFrame(() => updateRichFormatState(editor));
+    return;
+  }
+  if (event.key === 'Tab') {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    let node = selection.anchorNode;
+    while (node && node !== body) {
+      if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'LI') {
+        event.preventDefault();
+        document.execCommand(event.shiftKey ? 'outdent' : 'indent', false, null);
+        requestAnimationFrame(() => updateRichFormatState(editor));
+        return;
+      }
+      node = node.parentNode;
+    }
+  }
+}
+
+function handleRichPaste(editor, event) {
+  event.preventDefault();
+  const data = event.clipboardData;
+  const html = data ? data.getData('text/html') : '';
+  const plain = data ? data.getData('text/plain') : '';
+  const rich = window.WorkspaceRichText;
+  const tableHtml = rich && html ? rich.clipboardTableFromHtml(html) : '';
+  if (tableHtml) {
+    insertHtmlAtSelection(`${tableHtml}<p><br></p>`);
+  } else {
+    const safe = html ? pasteClipboardHtml(html) : '';
+    if (safe) {
+      insertHtmlAtSelection(safe);
+    } else {
+      const gridTable = rich ? rich.gridTableFromText(plain) : '';
+      if (gridTable) insertHtmlAtSelection(`${gridTable}<p><br></p>`);
+      else insertPlainTextAsBlocks(plain);
+    }
+  }
+  requestAnimationFrame(() => updateRichFormatState(editor));
+}
+
+function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel }) {
+  if (!body || !toolbar) return null;
+  const editor = richEditorFor(body);
+  editor.toolbar = toolbar;
+  editor.linkRow = linkRow;
+  editor.linkUrl = linkUrl;
+  for (const button of Array.from(toolbar.querySelectorAll('.note-format-btn'))) {
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => applyRichFormat(editor, button.dataset.noteFormat));
+  }
+  if (linkApply) linkApply.addEventListener('click', () => applyRichLink(editor));
+  if (linkCancel) {
+    linkCancel.addEventListener('click', () => {
+      editor.linkRange = null;
+      if (linkRow) linkRow.hidden = true;
+    });
+  }
+  if (linkUrl) {
+    linkUrl.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      applyRichLink(editor);
+    });
+  }
+  body.addEventListener('keydown', (event) => handleRichKeydown(editor, event));
+  body.addEventListener('paste', (event) => handleRichPaste(editor, event));
+  body.addEventListener('input', () => updateRichFormatState(editor));
+  body.addEventListener('click', (event) => {
+    const link = event.target.closest('a');
+    if (link) event.preventDefault();
+  });
+  return editor;
+}
+
+function setRichPlainText(body, text) {
+  if (!body) return;
+  const source = String(text == null ? '' : text);
+  const tokens = inlineTokensHtml(source);
+  body.innerHTML = tokens;
+}
+
+function richReminderHtml(body) {
+  if (!body) return '';
+  const normalized = normalizeNoteHtml(body.innerHTML);
+  if (!normalized) return '';
+  const doc = new DOMParser().parseFromString(`<div>${normalized}</div>`, 'text/html');
+  const root = doc.body.firstElementChild;
+  if (!root) return '';
+  const richTags = new Set([
+    'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE', 'DEL', 'H1', 'H2', 'H3',
+    'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'TABLE', 'HR',
+  ]);
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    if (richTags.has(element.tagName)) return normalized;
+    if (element.tagName === 'A' && !element.hasAttribute('data-ws-link')) return normalized;
+  }
+  return '';
+}
+
+function resetRichEditor(editor) {
+  if (!editor) return;
+  editor.savedRange = null;
+  editor.linkRange = null;
+  if (editor.linkRow) editor.linkRow.hidden = true;
 }
 
 function resetNoteMore() {
@@ -10423,9 +10801,8 @@ function toggleNoteMore() {
 
 function openNoteEditor(id) {
   const note = id ? noteById(id) : null;
-  noteLinkRange = null;
-  noteSavedRange = null;
-  $('#note-link-row').hidden = true;
+  const editor = richEditorFor($('#n-body'));
+  resetRichEditor(editor);
   resetNoteMore();
   state.noteEditingId = note ? note.id : null;
   state.notePendingFiles = [];
@@ -10433,7 +10810,7 @@ function openNoteEditor(id) {
   $('#note-heading').textContent = note ? 'Edit Note' : 'New Note';
   $('#n-title').value = note ? note.title : '';
   $('#n-body').innerHTML = note
-    ? (note.body_format === 'html' ? normalizeNoteHtml(note.body) : noteMarkdownHtml(note.body))
+    ? (note.body_format === 'html' ? normalizeNoteHtml(note.body) : noteMarkdownEditorHtml(note.body))
     : '';
   $('#n-delete').hidden = !note;
   $('#n-delete').textContent = 'Delete Note';
@@ -10455,7 +10832,7 @@ function openNoteEditor(id) {
   openSheet('#note-editor');
   requestAnimationFrame(() => {
     autoGrowNoteTitle();
-    updateNoteFormatState();
+    updateRichFormatState(editor);
   });
   if (!note) setTimeout(() => $('#n-title').focus(), 80);
 }
@@ -13165,76 +13542,29 @@ $('#n-title').addEventListener('keydown', (event) => {
   $('#note-form').requestSubmit();
 });
 $('#n-more-toggle').addEventListener('click', toggleNoteMore);
-$$('.note-format-btn').forEach((button) => {
-  button.addEventListener('mousedown', (event) => event.preventDefault());
-  button.addEventListener('click', () => applyNoteFormat(button.dataset.noteFormat));
-});
-$('#note-link-apply').addEventListener('click', applyNoteLink);
-$('#note-link-cancel').addEventListener('click', () => {
-  noteLinkRange = null;
-  $('#note-link-row').hidden = true;
-});
-$('#n-body').addEventListener('keydown', (event) => {
-  if (event.isComposing) return;
-  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
-    const key = String(event.key || '').toLowerCase();
-    const shortcutFormat = { b: 'bold', i: 'italic', u: 'underline' }[key];
-    if (shortcutFormat) {
-      event.preventDefault();
-      applyNoteFormat(shortcutFormat);
-      return;
-    }
+(function setupRichEditors() {
+  const sourceBar = $('#note-format-bar');
+  const reminderBar = $('#e-format-bar');
+  if (sourceBar && reminderBar) {
+    reminderBar.replaceChildren(...Array.from(sourceBar.children).map((button) => button.cloneNode(true)));
   }
-  const body = event.currentTarget;
-  if (event.key === 'Enter') {
-    if (event.shiftKey) {
-      event.preventDefault();
-      if (!document.execCommand('insertLineBreak', false, null)) {
-        document.execCommand('insertHTML', false, '<br>');
-      }
-      requestAnimationFrame(updateNoteFormatState);
-      return;
-    }
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) return;
-    let node = selection.anchorNode;
-    let inBlock = false;
-    while (node && node !== body) {
-      if (node.nodeType === Node.ELEMENT_NODE && NOTE_BLOCK_TAGS.test(node.tagName)) {
-        inBlock = true;
-        break;
-      }
-      node = node.parentNode;
-    }
-    event.preventDefault();
-    if (!inBlock && body.textContent.trim()) {
-      document.execCommand('formatBlock', false, '<p>');
-    }
-    if (!document.execCommand('insertParagraph', false, null)) {
-      document.execCommand('insertHTML', false, '<p><br></p>');
-    }
-    requestAnimationFrame(updateNoteFormatState);
-    return;
-  }
-  if (event.key === 'Tab') {
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) return;
-    let node = selection.anchorNode;
-    while (node && node !== body) {
-      if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'LI') {
-        event.preventDefault();
-        document.execCommand(event.shiftKey ? 'outdent' : 'indent', false, null);
-        requestAnimationFrame(updateNoteFormatState);
-        return;
-      }
-      node = node.parentNode;
-    }
-  }
-});
-$('#n-body').addEventListener('click', (event) => {
-  const link = event.target.closest('a');
-  if (link) event.preventDefault();
-});
+  bindRichEditor({
+    body: $('#n-body'),
+    toolbar: sourceBar,
+    linkRow: $('#note-link-row'),
+    linkUrl: $('#note-link-url'),
+    linkApply: $('#note-link-apply'),
+    linkCancel: $('#note-link-cancel'),
+  });
+  bindRichEditor({
+    body: $('#e-notes'),
+    toolbar: reminderBar,
+    linkRow: $('#e-note-link-row'),
+    linkUrl: $('#e-note-link-url'),
+    linkApply: $('#e-note-link-apply'),
+    linkCancel: $('#e-note-link-cancel'),
+  });
+})();
 function normalizePastedText(text) {
   if (window.WorkspacePasteText) return window.WorkspacePasteText.normalizeNewlines(text);
   return String(text == null ? '' : text).replace(/\r\n?/g, '\n');
@@ -13285,19 +13615,10 @@ function insertPlainClipboardText(event) {
   event.preventDefault();
   insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
 }
-$('#n-body').addEventListener('paste', (event) => {
+function insertPlainClipboardText(event) {
   event.preventDefault();
-  const data = event.clipboardData;
-  const html = data ? data.getData('text/html') : '';
-  const safe = html ? pasteClipboardHtml(html) : '';
-  // The note body stores rich HTML, so keep the source formatting. Clipboard
-  // payloads the allowlist cannot keep (an image, say) fall back to the old
-  // plain-text path instead of pasting nothing.
-  if (safe) insertHtmlAtSelection(safe);
-  else insertPlainTextAsBlocks(data ? data.getData('text/plain') : '');
-  requestAnimationFrame(updateNoteFormatState);
-});
-$('#e-notes').addEventListener('paste', insertPlainClipboardText);
+  insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
+}
 $('#doc-description').addEventListener('paste', insertPlainClipboardText);
 
 function insertNormalizedParagraphs(event) {
@@ -13309,24 +13630,21 @@ function insertNormalizedParagraphs(event) {
   if (!raw || !normalizePastedText(raw).includes('\n')) return;
   event.preventDefault();
   insertPlainTextAsBlocks(raw);
-  if (event.target && event.target.id === 'n-body') requestAnimationFrame(updateNoteFormatState);
+  const editor = richEditorFor(event.target);
+  if (editor) requestAnimationFrame(() => updateRichFormatState(editor));
 }
 for (const id of ['e-notes', 'n-body', 'doc-description']) {
   const field = document.getElementById(id);
   if (field) field.addEventListener('beforeinput', insertNormalizedParagraphs);
 }
-$('#n-body').addEventListener('input', updateNoteFormatState);
 document.addEventListener('selectionchange', () => {
-  updateNoteFormatState();
-  const body = $('#n-body');
-  if (!body || !body.contains(window.getSelection()?.anchorNode)) return;
-  const range = noteSelectedRange();
-  if (range) noteSavedRange = range;
-});
-$('#note-link-url').addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter') return;
-  event.preventDefault();
-  applyNoteLink();
+  const anchor = window.getSelection()?.anchorNode;
+  for (const editor of RICH_EDITORS.values()) {
+    updateRichFormatState(editor);
+    if (!anchor || !editor.body.contains(anchor)) continue;
+    const range = richSelectedRange(editor);
+    if (range) editor.savedRange = range;
+  }
 });
 $('#doc-form').addEventListener('submit', saveDoc);
 $('#discard-confirm').addEventListener('click', discardPendingChanges);

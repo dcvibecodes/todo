@@ -2,6 +2,15 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.25.0
+
+- **Tables in Notes** - GitHub-style pipe tables in text/API notes render as real tables with header alignment, inline bold/italic/code/links, escaped pipes, malformed-table fallback, and inner horizontal scrolling on phones. Rich Notes get a shared Table toolbar button that inserts a 2×2 starter and converts selected tab-separated lines into a table.
+- **Paste from Excel and Google Sheets** - Pasting a spreadsheet table into a rich note strips Excel/Sheets styles, classes and junk markup, keeps cell text, alignment and basic formatting, and inserts a semantic table. Tab-separated clipboard text with consistent rows and columns converts too; single rows, single columns and inconsistent grids stay plain text.
+- **Reminder notes formatting parity** - Reminder notes now use the same rich editor and formatting toolbar as Notes: bold, italic, underline, strikethrough, headings, inline code, code blocks, quotes, bullet/numbered lists, links, line breaks and tables. Opening an existing reminder to edit uses the same spacious full-height editor as Notes; new-item quick add stays compact.
+- **Safe optional rich companion for reminders** - `reminders.notes_html` and occurrence-level `notes_html` store formatted notes while the existing plain `notes` field remains authoritative for search, CSV, API clients and old backups. Plain-only edits clear the rich copy, and formatted notes round-trip through backup/import and occurrence snapshots.
+- **Tables round-trip** - Copying a rendered note or reminder writes a real HTML table plus tab-separated plain text; editing and saving a note with a table keeps its structure. No new dependencies; `rich-text.js` is a small first-party content-hashed asset.
+- **Tests** - `npm test` covers Markdown/HTML/TSV table conversion, malformed fallback, reminder rich-note storage, occurrence snapshots, caching and the existing suite; verified locally on desktop and phone-width dark/light layouts.
+
 ## What's New in v5.24.1
 
 - **Delete rows collapse smoothly** - API token rows now use Workspace's existing row-collapse motion when a revoked token is permanently deleted and when revoke moves a token out of the active group. Trash permanent delete, Storage largest-file delete and bulk-selection delete use the same measured height/opacity collapse while their requests run, cancel and restore the row on failure, and skip the animation under `prefers-reduced-motion`.
