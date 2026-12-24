@@ -2,6 +2,13 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.26.4
+
+- **Note search results expand in place again** - Removed the 5.26.2 search-result navigation special case. Clicking a note title/meta in Search now expands and collapses that note card in place, exactly like a normal Notes card, while staying on the Search screen with the query and overlay intact.
+- **Search behavior boundary** - Clicking note/reminder result cards, filter tabs and action buttons stays inside Search; only X, Escape/Back, sidebar navigation or a genuine outside click leaves it.
+- **Query-change cleanup** - Changing the search text collapses any expanded result; clicking the note body still does not toggle or navigate.
+- **Tests** - Static checks updated; Playwright verified expand, collapse, query-change reset, body-click behavior, unchanged URL/tenant, and open overlay.
+
 ## What's New in v5.26.3
 
 - **No false empty Workspace on a failed load** - A failed or aborted first `/api/state` request previously rendered the empty "A fresh start / No folders yet" state, making slow loads look like lost data. It now shows **Could not load Workspace** with a **Try again** button and keeps the data-safe message; retry loads the real items.

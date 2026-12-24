@@ -20,11 +20,18 @@ test('search filter tabs do not count as outside clicks', () => {
   assert.match(handler, /state\.search && event\.target\.closest && event\.target\.closest\('#content'\)/);
 });
 
-test('clicking a note search result opens its real Notes folder and highlights it', () => {
-  assert.match(app, /noteRow\(note, \{ showFolder: true, searchResult: true \}\)/);
-  assert.match(app, /if \(options\.searchResult\) \{/);
-  assert.match(app, /pendingInlineFocus = \{ type: 'note', id: note\.id \};/);
-  assert.match(app, /go\('notes\/folder\/' \+ note\.folder_id\);/);
+test('clicking a note search result expands it in place like a normal card', () => {
+  assert.match(app, /noteRow\(note, \{ showFolder: true \}\)/);
+  assert.ok(!app.includes('searchResult: true'), 'search results must not use a navigation special case');
+  assert.ok(!app.includes('if (options.searchResult)'), 'noteRow must not branch to folder navigation from search');
+  assert.doesNotMatch(app, /pendingInlineFocus = \{ type: 'note', id: note\.id \};/);
+  assert.match(app, /if \(!cardTapTogglesNote\(event, row\)\) return;\s*if \(!headerTapAllowed\(event, row\)\) return;\s*toggleNoteForRow\(row\);/);
+});
+
+test('changing the search query collapses any expanded result', () => {
+  const setSearch = app.slice(app.indexOf('function setSearch(value, source)'));
+  assert.match(setSearch, /const queryChanged = nextSearch !== state\.search;/);
+  assert.match(setSearch, /if \(Boolean\(state\.search\) !== wasSearching \|\| queryChanged\) \{\s*expandedNoteId = null;/);
 });
 
 test('explicit search closing paths are preserved', () => {
