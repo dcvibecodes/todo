@@ -36,6 +36,7 @@ const VERSIONED_ASSETS = [
   '/status-sync.js',
   '/paste-text.js',
   '/rich-text.js',
+  '/shortcuts.js',
 ];
 const ASSET_HASHES = Object.freeze(Object.fromEntries(VERSIONED_ASSETS.map((asset) => [
   asset,

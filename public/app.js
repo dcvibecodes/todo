@@ -13889,44 +13889,133 @@ function shortcutTextTarget(target) {
     && Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
 }
 
-function shortcutAvailable(event) {
-  return state.authenticated && !event.isComposing && FINE_POINTER.matches
-    && !$$('.sheet').some((sheet) => !sheet.hidden);
+function shortcutItems() {
+  const source = window.WorkspaceShortcuts && Array.isArray(window.WorkspaceShortcuts.groups)
+    ? window.WorkspaceShortcuts.groups : [];
+  const items = [];
+  source.forEach((group) => {
+    (group.items || []).forEach((item) => { if (item && item.match) items.push(item); });
+  });
+  return items;
+}
+
+function shortcutMatches(item, event) {
+  const match = item.match;
+  if (!match || match.context) return false;
+  const mod = event.metaKey || event.ctrlKey;
+  if (match.mod) {
+    if (!mod || event.altKey || event.shiftKey) return false;
+  } else {
+    if (mod || event.altKey) return false;
+    if (event.shiftKey && match.key !== '?') return false;
+  }
+  if (match.code && event.code) return event.code === match.code;
+  if (match.key === 'Escape') return event.key === 'Escape';
+  return String(event.key || '').toLowerCase() === String(match.key || '').toLowerCase();
+}
+
+function renderShortcutsSheet() {
+  const list = $('#shortcuts-list');
+  const source = window.WorkspaceShortcuts && Array.isArray(window.WorkspaceShortcuts.groups)
+    ? window.WorkspaceShortcuts.groups : [];
+  if (!list) return;
+  list.textContent = '';
+  source.forEach((group) => {
+    const section = document.createElement('section');
+    section.className = 'shortcuts-group';
+    const title = document.createElement('h3');
+    title.className = 'shortcuts-group-title';
+    title.textContent = group.title || '';
+    section.appendChild(title);
+    (group.items || []).forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'shortcuts-row';
+      const keys = document.createElement('kbd');
+      keys.className = 'shortcuts-keys';
+      keys.textContent = IS_MAC ? item.mac : item.other;
+      const action = document.createElement('span');
+      action.className = 'shortcuts-action';
+      action.textContent = item.action || '';
+      row.appendChild(keys);
+      row.appendChild(action);
+      section.appendChild(row);
+    });
+    list.appendChild(section);
+  });
+}
+
+function openShortcutsSheet() {
+  if (!$('#shortcuts-sheet')) return;
+  closeAccountMenu();
+  closeMovePicker();
+  if (scratchpadState.open) closeScratchpad();
+  renderShortcutsSheet();
+  openSheet('#shortcuts-sheet');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const sheet = $('#shortcuts-sheet');
+    if (!sheet || sheet.hidden) return;
+    const done = sheet.querySelector('.sheet-head [data-close]');
+    if (done) done.focus({ preventScroll: true });
+  }));
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.defaultPrevented || !shortcutAvailable(event)) return;
+  if (event.defaultPrevented || event.isComposing || event.repeat) return;
+  if (!state.authenticated || !FINE_POINTER.matches) return;
 
-  const key = String(event.key || '').toLowerCase();
-  const commandSearch = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && key === 'k';
-  if (commandSearch) {
-    event.preventDefault();
-    closeAccountMenu();
-    closeMovePicker();
-    if (scratchpadState.open) closeScratchpad();
-    setSearchOverlay(true);
-    return;
-  }
+  const items = shortcutItems();
+  const active = document.activeElement;
+  const inField = shortcutTextTarget(event.target) || shortcutTextTarget(active);
+  const sheetOpen = $$('.sheet').some((sheet) => !sheet.hidden);
 
-  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-  if (shortcutTextTarget(event.target) || shortcutTextTarget(document.activeElement)) return;
-  if (key === 'n') {
-    event.preventDefault();
-    closeAccountMenu();
-    addNewItemForTenant();
-  } else if (key === 's') {
-    event.preventDefault();
-    closeAccountMenu();
-    closeMovePicker();
-    openScratchpad();
-  } else if (key === 'c') {
-    event.preventDefault();
-    closeAccountMenu();
-    toggleDensity();
-  } else if (key === 'r') {
-    event.preventDefault();
-    closeAccountMenu();
-    refreshState();
+  for (const item of items) {
+    if (!shortcutMatches(item, event)) continue;
+    if (inField && !item.match.allowInField) continue;
+    if (sheetOpen && item.id !== 'escape') continue;
+
+    if (item.id === 'search') {
+      event.preventDefault();
+      closeAccountMenu();
+      closeMovePicker();
+      if (scratchpadState.open) closeScratchpad();
+      setSearchOverlay(true);
+      return;
+    }
+    if (item.id === 'shortcuts') {
+      event.preventDefault();
+      openShortcutsSheet();
+      return;
+    }
+    if (item.id === 'new-item') {
+      event.preventDefault();
+      closeAccountMenu();
+      addNewItemForTenant();
+      return;
+    }
+    if (item.id === 'scratchpad') {
+      event.preventDefault();
+      closeAccountMenu();
+      closeMovePicker();
+      openScratchpad();
+      return;
+    }
+    if (item.id === 'density') {
+      event.preventDefault();
+      closeAccountMenu();
+      toggleDensity();
+      return;
+    }
+    if (item.id === 'refresh') {
+      event.preventDefault();
+      closeAccountMenu();
+      refreshState();
+      return;
+    }
+    if (item.id === 'escape') {
+      event.preventDefault();
+      escapeBack();
+      return;
+    }
   }
 });
 $('#menu-btn').addEventListener('click', handleMenuButton);
@@ -14415,12 +14504,6 @@ imageViewerBody.addEventListener('pointerup', (event) => {
 });
 imageViewerBody.addEventListener('pointercancel', () => { imageSwipeStart = null; });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    if (!FINE_POINTER.matches) return;
-    event.preventDefault();
-    escapeBack();
-    return;
-  }
   if (!$('#image-sheet').hidden) {
     if (event.key === 'ArrowLeft') { event.preventDefault(); stepImage(-1); }
     if (event.key === 'ArrowRight') { event.preventDefault(); stepImage(1); }

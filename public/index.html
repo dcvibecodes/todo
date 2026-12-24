@@ -826,6 +826,18 @@
     </div>
   </div>
 
+  <div id="shortcuts-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-card shortcuts-card">
+      <header class="sheet-head">
+        <span></span>
+        <span id="shortcuts-title">Keyboard shortcuts</span>
+        <button type="button" class="text-btn strong" data-close>Done</button>
+      </header>
+      <div class="sheet-body shortcuts-body" id="shortcuts-list"></div>
+    </div>
+  </div>
+
   <div id="format-guide-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="format-guide-title" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-card format-guide-card">
@@ -1305,7 +1317,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
       <span class="foot-ic"><svg class="ic"><use href="#i-logout"/></svg></span>
       <span>Log out</span>
     </button>
-    <div class="account-menu-shortcuts" aria-label="Keyboard shortcuts">N New · S Scratch pad · C Density · R Refresh · <span id="shortcut-search-key">Ctrl K</span> Search · Esc Back</div>
+    <div class="account-menu-shortcuts" aria-label="Keyboard shortcuts">N New · S Scratch pad · C Density · R Refresh · <span id="shortcut-search-key">Ctrl K</span> Search · ? Shortcuts · Esc Back</div>
   </div>
 
   <div id="pull-refresh" class="pull-refresh" aria-hidden="true">
@@ -1331,6 +1343,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   <script src="/status-sync.js"></script>
   <script src="/rich-text.js"></script>
   <script src="/paste-text.js"></script>
+  <script src="/shortcuts.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

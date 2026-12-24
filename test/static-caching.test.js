@@ -19,6 +19,7 @@ const VERSIONED_ASSETS = [
   '/status-sync.js',
   '/paste-text.js',
   '/rich-text.js',
+  '/shortcuts.js',
 ];
 
 let child;

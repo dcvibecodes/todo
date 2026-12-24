@@ -2,6 +2,14 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.27.0
+
+- **Keyboard shortcuts sheet** - Press `?` to open an in-app **Keyboard shortcuts** sheet listing Workspace's keys, grouped like Relay's sheet and styled with Workspace's existing sheet, border, background and font tokens in light, dark and phone layout. Escape, backdrop or Done closes it.
+- **One shortcut definition** - Added `public/shortcuts.js` as the single source of truth for Workspace's keys; both key matching and the sheet are driven from it so they cannot drift. Existing keys keep working: `N` new item, `S` scratch pad, `C` density, `R` refresh, `Cmd/Ctrl+K` search, `Esc` back one layer, and `Cmd/Ctrl+Enter` saves the open item/note/document editor.
+- **Typing and touch unchanged** - Single-key shortcuts still ignore inputs, textareas, selects and contenteditable fields, respect IME composition, and only run on fine-pointer desktops; phone layout and touch behavior are unchanged.
+- **Cache busting** - `shortcuts.js` is content-hashed with the other first-party assets and included in the service-worker precache; README and version bump to 5.27.0.
+- **Tests** - `npm test` (syntax checks and node test suite, including static caching).
+
 ## What's New in v5.26.4
 
 - **Note search results expand in place again** - Removed the 5.26.2 search-result navigation special case. Clicking a note title/meta in Search now expands and collapses that note card in place, exactly like a normal Notes card, while staying on the Search screen with the query and overlay intact.
