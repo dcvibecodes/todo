@@ -6354,6 +6354,10 @@ body.item-drag-active { user-select: none; cursor: grabbing; }
 }
 .note-table-scroll:first-child { margin-top: 0; }
 .note-table-scroll:last-child { margin-bottom: 0; }
+.note-table-scroll.note-table-scroll-fixed {
+  width: fit-content;
+  max-width: 100%;
+}
 .note-table {
   width: max-content;
   min-width: 100%;
@@ -6681,4 +6685,101 @@ body.table-resizing * {
 @media (max-width: 899px) {
   .table-menu { max-height: min(68dvh, 420px); }
   .table-menu-item { min-height: 40px; }
+}
+
+/* ---------- Formatting guide link and sheet ---------- */
+
+.format-guide-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.format-guide-link:hover {
+  color: var(--text);
+  text-decoration-color: var(--accent);
+}
+.format-guide-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+  color: var(--text);
+}
+@media (max-width: 480px) {
+  .format-guide-long { display: none; }
+}
+@media (pointer: coarse) {
+  .format-guide-link { min-height: 40px; }
+}
+
+.format-guide-card {
+  width: min(640px, 100%);
+  max-height: min(90dvh, 860px);
+}
+.format-guide-body {
+  gap: 0;
+  padding-top: 14px;
+}
+.format-guide-intro {
+  margin: 0 0 14px;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.format-guide-section {
+  padding: 14px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.format-guide-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.format-guide-section:last-child { padding-bottom: 4px; }
+.format-guide-section h3 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.format-guide-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  line-height: 1.48;
+}
+.format-guide-list li::marker { color: var(--text-3); }
+.format-guide-section p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.format-guide-body kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.75em;
+  font-weight: 500;
+  white-space: nowrap;
 }

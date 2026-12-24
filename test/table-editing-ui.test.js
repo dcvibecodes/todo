@@ -40,10 +40,33 @@ test('column resize handles persist numeric widths through sanitizing and auto-f
   assert.match(app, /tableStoredWidths/);
   assert.match(app, /col style="width: \$\{width\}px"/);
   assert.match(app, /classList\.contains\('col-resize-handle'\)\) return ''/);
+  assert.match(app, /note-table-scroll\$\{fixed \? ' note-table-scroll-fixed' : ''\}/);
+  assert.match(css, /\.note-table-scroll\.note-table-scroll-fixed\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%/);
   assert.match(app, /autoFitTable/);
   assert.match(css, /\.note-table\.note-table-fixed\s*\{[^}]*table-layout:\s*fixed/);
   assert.match(css, /\.col-resize-handle\s*\{[^}]*touch-action:\s*none/);
   assert.match(css, /\.col-resize-handle::after/);
+});
+
+test('formatting guide link and sheet cover formatting and table tools', () => {
+  assert.match(html, /class="format-guide-link"[^>]*data-format-guide/);
+  assert.match(html, /id="format-guide-sheet"[^>]*role="dialog"[^>]*aria-labelledby="format-guide-title"/);
+  assert.match(html, /id="format-guide-title">Formatting Guide<\/span>/);
+  assert.match(html, /<span class="format-guide-long">Formatting <\/span>Guide/);
+  for (const text of [
+    'Bold', 'H1, H2, H3', 'Inline code', 'Code block', 'Blockquote',
+    'Bullet list', 'Numbered list', 'Enter', 'Shift+Enter', 'Type <kbd>/</kbd>',
+    'Insert:', 'Table tools:', 'Move around:', 'Select and copy:', 'Column widths:',
+    'Auto-fit columns', 'Merged cells:', 'Reminder notes',
+  ]) {
+    assert.ok(html.includes(text), `formatting guide missing: ${text}`);
+  }
+  assert.match(app, /openFormatGuide/);
+  assert.match(app, /toolbar\.querySelectorAll\('\[data-format-guide\]'\)/);
+  assert.match(app, /formatGuideReturnFocus/);
+  assert.match(css, /\.format-guide-link\s*\{/);
+  assert.match(css, /\.format-guide-card\s*\{/);
+  assert.match(css, /\.format-guide-body kbd\s*\{/);
 });
 
 test('merged-cell tables keep selection but disable structural row/column changes', () => {

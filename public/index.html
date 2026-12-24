@@ -700,6 +700,7 @@
           <button type="button" class="note-format-btn" data-note-format="table" title="Insert table" aria-label="Insert table"><svg class="ic"><use href="#i-table"/></svg></button>
           <button type="button" class="note-format-btn" data-note-format="link" aria-pressed="false" title="Add link" aria-label="Add link">Link</button>
           <button type="button" class="note-format-btn" data-note-format="linebreak" title="Line break (Shift+Enter)" aria-label="Line break">&#8629;</button>
+          <button type="button" class="format-guide-link" data-format-guide aria-haspopup="dialog" title="Open formatting guide"><span class="format-guide-long">Formatting </span>Guide</button>
         </div>
         <div id="note-link-row" class="note-link-row" hidden>
           <input id="note-link-url" type="url" placeholder="https://example.com" autocomplete="off">
@@ -821,6 +822,63 @@
       <div class="sheet-body">
         <p class="notify-hint" id="trash-hint">Deleted items stay here for 30 days. Restore them or delete them permanently.</p>
         <div id="trash-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="format-guide-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="format-guide-title" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-card format-guide-card">
+      <header class="sheet-head">
+        <span></span>
+        <span id="format-guide-title">Formatting Guide</span>
+        <button type="button" class="text-btn strong" data-close>Done</button>
+      </header>
+      <div class="sheet-body format-guide-body">
+        <p class="format-guide-intro">Notes and reminder notes use the same live formatting toolbar. Formatting applies to selected text, or starts where the cursor is. Everything saves with the note or reminder.</p>
+
+        <section class="format-guide-section">
+          <h3>Text styles</h3>
+          <ul class="format-guide-list">
+            <li><strong>Bold</strong>, <em>italic</em>, <u>underline</u> and <s>strikethrough</s> work on selected text or at the cursor. Keys: <kbd>Ctrl/&#8984; B</kbd>, <kbd>I</kbd> and <kbd>U</kbd>.</li>
+            <li><strong>H1, H2, H3</strong> turn the current paragraph into a heading. Tap the active heading button again to return to normal text.</li>
+            <li><strong>Inline code</strong> wraps selected text in a code style. <strong>Code block</strong> turns the current block into a monospaced block; tap it again to remove it.</li>
+            <li><strong>Blockquote</strong> adds a quoted block with a left rule. Tap it again to return to normal text.</li>
+          </ul>
+        </section>
+
+        <section class="format-guide-section">
+          <h3>Paragraphs and lists</h3>
+          <ul class="format-guide-list">
+            <li><kbd>Enter</kbd> starts a new paragraph. <kbd>Shift+Enter</kbd> or the <strong>&#8629;</strong> toolbar button adds a line break inside the current paragraph.</li>
+            <li><strong>Bullet list</strong> and <strong>Numbered list</strong> start or convert a list. Press <kbd>Tab</kbd> to indent a list item and <kbd>Shift+Tab</kbd> to outdent it.</li>
+          </ul>
+        </section>
+
+        <section class="format-guide-section">
+          <h3>Links</h3>
+          <ul class="format-guide-list">
+            <li>Select text and tap <strong>Link</strong> to turn it into a link, or tap Link with no selection to insert a URL.</li>
+            <li>Type <kbd>/</kbd> in a note to link to a Workspace reminder, note or file. Linked items stay clickable on cards.</li>
+          </ul>
+        </section>
+
+        <section class="format-guide-section">
+          <h3>Tables</h3>
+          <ul class="format-guide-list">
+            <li><strong>Insert:</strong> tap the grid/table button with the cursor outside a table to add a 2&times;2 starter. Paste a table from Excel or Google Sheets to create a full table, or select tab-separated lines in the editor and tap the grid button to convert them.</li>
+            <li><strong>Table tools:</strong> put the cursor inside a table and tap the grid button again. The in-app menu can insert a row above or below, insert a column left or right, select the current row or column, auto-fit columns, or delete a row, column or the whole table. Delete asks for a second confirming tap.</li>
+            <li><strong>Move around:</strong> <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd> move between cells. Pressing <kbd>Tab</kbd> in the last cell adds a new row. <kbd>Enter</kbd> adds a line break inside a cell.</li>
+            <li><strong>Select and copy:</strong> choose <strong>This row</strong> or <strong>This column</strong> in the table menu to highlight it. Tap the grid button again for <strong>Copy row</strong> or <strong>Copy column</strong>, or press <kbd>Ctrl/&#8984; C</kbd>. Clicking elsewhere or typing clears the highlight.</li>
+            <li><strong>Column widths:</strong> tables auto-fit by default, filling at least the card width and scrolling inside the table on narrow screens. Drag the subtle handle at the right edge of a header cell to resize a column; or focus a handle and use the Left and Right arrow keys. The first resize remembers every column width with the note. Choose <strong>Auto-fit columns</strong> in the table menu to return to automatic sizing.</li>
+            <li><strong>Merged cells:</strong> tables pasted with merged cells can be selected, copied or deleted as a whole, but inserting or deleting individual rows and columns is disabled to protect their layout.</li>
+          </ul>
+        </section>
+
+        <section class="format-guide-section">
+          <h3>Reminder notes</h3>
+          <p>Reminder notes have the same formatting toolbar and table tools as Notes. Plain reminder notes keep working as before, and formatted notes still copy as usable text.</p>
+        </section>
       </div>
     </div>
   </div>

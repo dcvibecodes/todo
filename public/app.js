@@ -5225,7 +5225,7 @@ function noteTableMarkup(table, walk, wrap = true) {
     : '';
   const html = `<table class="note-table${fixed ? ' note-table-fixed' : ''}">${colgroup}${rowsHtml.join('')}</table>`;
   return wrap
-    ? `<div class="note-table-scroll" role="region" aria-label="Table" tabindex="0">${html}</div>`
+    ? `<div class="note-table-scroll${fixed ? ' note-table-scroll-fixed' : ''}" role="region" aria-label="Table" tabindex="0">${html}</div>`
     : html;
 }
 
@@ -11358,6 +11358,10 @@ function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel
       button.setAttribute('aria-expanded', 'false');
     }
   }
+  for (const guide of Array.from(toolbar.querySelectorAll('[data-format-guide]'))) {
+    guide.addEventListener('mousedown', (event) => event.preventDefault());
+    guide.addEventListener('click', () => openFormatGuide(guide));
+  }
   if (linkApply) linkApply.addEventListener('click', () => applyRichLink(editor));
   if (linkCancel) {
     linkCancel.addEventListener('click', () => {
@@ -11971,6 +11975,21 @@ let sheetPopGuard = false;
 const closingSheets = new WeakSet();
 const sheetCloseTimers = new WeakMap();
 const SHEET_MOBILE = window.matchMedia('(max-width: 899px)');
+let formatGuideReturnFocus = null;
+
+function openFormatGuide(trigger) {
+  const sheet = $('#format-guide-sheet');
+  if (!sheet || !sheet.hidden) return;
+  formatGuideReturnFocus = trigger instanceof HTMLElement
+    ? trigger
+    : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  openSheet('#format-guide-sheet');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (sheet.hidden) return;
+    const done = sheet.querySelector('.sheet-head [data-close]');
+    if (done) done.focus({ preventScroll: true });
+  }));
+}
 
 let pendingDiscard = null;
 let discardBehindSheet = null;
@@ -12059,10 +12078,15 @@ function finishSheetClose(sheet) {
   if (sheet.id === 'bulk-complete-sheet') pendingBulkCompletion = null;
   if (sheet.id === 'discard-sheet') pendingDiscard = null;
   const discardFocus = sheet.id === 'discard-sheet' ? releaseDiscardPrompt() : null;
+  const guideFocus = sheet.id === 'format-guide-sheet' ? formatGuideReturnFocus : null;
+  if (sheet.id === 'format-guide-sheet') formatGuideReturnFocus = null;
   sheet.hidden = true;
   sheet.classList.remove('is-visible');
   syncSheetState();
   if (discardFocus) restoreDiscardFocus(discardFocus);
+  if (guideFocus && guideFocus.isConnected) {
+    try { guideFocus.focus({ preventScroll: true }); } catch { /* ignore */ }
+  }
 }
 
 function openSheet(selector) {

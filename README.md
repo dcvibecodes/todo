@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.26.0
+
+- **Formatting Guide link and sheet** - A subtle **Formatting Guide** link (shown as **Guide** on narrow phones) sits at the right end of the formatting toolbar in both Notes and Reminder notes. It opens an in-app sheet covering every formatting option, keyboard shortcuts, lists, links, slash-linking, table insert/edit/select/copy/resize tools, auto-fit sizing, merged-cell limits and reminder-note compatibility. Done, backdrop or Escape closes it and returns focus to the link.
+- **Resized table border fix** - Tables with saved column widths now render inside a wrapper that hugs the table (`width: fit-content; max-width: 100%`). Reducing columns no longer leaves an empty bordered area stretching to the card edge; wide tables still cap at the card width and scroll internally, and Auto-fit columns keeps the full-width automatic look.
+- **Tests** - Added static checks for the guide link/sheet content and fit wrapper; desktop/phone browser checks verify border fit, guide layout, focus return and no page overflow.
+
 ## What's New in v5.25.1
 
 - **Table editing menu** - When the caret is inside a table, the grid formatting button opens an in-app table menu instead of inserting another table. It offers Row above/below, Column left/right, Select row/column, Auto-fit columns and Delete row/column/table. Outside a table the button still inserts the 2×2 starter or converts selected TSV.
