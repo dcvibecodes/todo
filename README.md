@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.26.1
+
+- **Search stays open when filtering results** - The document-level outside-click handler no longer clears search when a result filter tab (All / Reminders / Notes / Docs) is tapped. Filtering keeps the query, active tab and search bar intact.
+- **Search input works on the detail screen** - Both search overlays stay `.open` across the Home → results transition, but the outside-click check used to inspect only the sidebar overlay. Clicking `#main-search` was therefore treated as an outside click and immediately closed/cleared the input, making it look visible but unable to focus or type. The handler now treats a click inside any open search overlay as inside.
+- **Tests** - Added `test/search-ui-state.test.js` (3 checks) and verified phone light/dark, desktop, all filter tabs, typing after filtering, X close, Escape close, query clearing and focus return.
+
 ## What's New in v5.26.0
 
 - **Formatting Guide link and sheet** - A subtle **Formatting Guide** link (shown as **Guide** on narrow phones) sits at the right end of the formatting toolbar in both Notes and Reminder notes. It opens an in-app sheet covering every formatting option, keyboard shortcuts, lists, links, slash-linking, table insert/edit/select/copy/resize tools, auto-fit sizing, merged-cell limits and reminder-note compatibility. Done, backdrop or Escape closes it and returns focus to the link.

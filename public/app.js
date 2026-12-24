@@ -14138,10 +14138,15 @@ $$('.search-open-btn').forEach((button) => {
 $('#search-close').addEventListener('click', () => closeSearchOverlay(true, true));
 $('#main-search-close').addEventListener('click', () => closeSearchOverlay(true, true));
 document.addEventListener('click', (event) => {
-  const overlay = $('#search-form')?.classList.contains('open') ? $('#search-form') : ($('#main-search-form')?.classList.contains('open') ? $('#main-search-form') : null);
-  if (!overlay) return;
-  if (overlay.contains(event.target)) return;
-  if (event.target.closest && event.target.closest('.search-open-btn')) return;
+  // Both overlays are opened together so the bar survives the Home → results
+  // transition. A click inside either one is inside search; the visible input
+  // may be #main-search even though #search-form is also .open.
+  const overlays = $$('.search-bar-overlay.open');
+  if (!overlays.length) return;
+  if (overlays.some((overlay) => overlay.contains(event.target))) return;
+  // Result filter tabs belong to the open search UI; tapping one must not
+  // count as an outside click that clears the query and closes the bar.
+  if (event.target.closest && event.target.closest('.search-open-btn, .search-filters')) return;
   closeSearchOverlay(true);
 });
 $('#select-toggle').addEventListener('click', () => {
