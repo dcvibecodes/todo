@@ -5218,7 +5218,12 @@ function noteTableMarkup(table, walk, wrap = true) {
     }
   }
   if (!rowsHtml.length) return '';
-  const html = `<table class="note-table">${rowsHtml.join('')}</table>`;
+  const widths = tableStoredWidths(table);
+  const fixed = widths.length > 0;
+  const colgroup = fixed
+    ? `<colgroup>${widths.map((width) => `<col style="width: ${width}px">`).join('')}</colgroup>`
+    : '';
+  const html = `<table class="note-table${fixed ? ' note-table-fixed' : ''}">${colgroup}${rowsHtml.join('')}</table>`;
   return wrap
     ? `<div class="note-table-scroll" role="region" aria-label="Table" tabindex="0">${html}</div>`
     : html;
@@ -5232,6 +5237,7 @@ function safeNoteHtml(value, preview = false) {
     if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
+    if (node.classList.contains('col-resize-handle')) return '';
     if (tag === 'TABLE') {
       return inCell ? '' : noteTableMarkup(node, walk, true);
     }
@@ -5297,6 +5303,7 @@ function normalizeNoteHtml(value) {
     if (node.nodeType === Node.TEXT_NODE) return noteTextNodeHtml(node);
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     const tag = node.tagName;
+    if (node.classList.contains('col-resize-handle')) return '';
     if (tag === 'TABLE') {
       return inCell ? '' : noteTableMarkup(node, walk, false);
     }
@@ -9680,6 +9687,7 @@ function openEditor(id) {
   resetRichEditor(reminderNoteEditor);
   if (reminder && reminder.notes_html) $('#e-notes').innerHTML = normalizeNoteHtml(reminder.notes_html);
   else setRichPlainText($('#e-notes'), reminder ? reminder.notes : '');
+  syncTableResizeHandles(reminderNoteEditor);
 
   const select = $('#e-list');
   select.replaceChildren();
@@ -10475,6 +10483,624 @@ function placeCaretInCell(cell) {
   selection.addRange(range);
 }
 
+let tableMenuOpen = null;
+let tableSelection = null;
+let tableMenuConfirm = null;
+
+function tableHeaderRow(table) {
+  return table.tHead && table.tHead.rows.length ? table.tHead.rows[0] : null;
+}
+
+function tableHasMergedCells(table) {
+  return Array.from(table.querySelectorAll('th, td')).some((cell) => (
+    (Number(cell.getAttribute('colspan')) || 1) > 1
+    || (Number(cell.getAttribute('rowspan')) || 1) > 1
+  ));
+}
+
+function tableStoredWidths(table) {
+  const colgroup = Array.from(table.children).find((child) => child.tagName === 'COLGROUP');
+  if (!colgroup) return [];
+  const cols = Array.from(colgroup.children).filter((child) => child.tagName === 'COL');
+  if (!cols.length) return [];
+  const widths = cols.map((col) => {
+    const style = col.getAttribute('style') || '';
+    const match = /(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px\b/i.exec(style);
+    const raw = Number(match ? match[1] : col.getAttribute('data-width'));
+    return Number.isFinite(raw) && raw >= 48 && raw <= 1600 ? Math.round(raw) : null;
+  });
+  return widths.every((width) => width != null) ? widths : [];
+}
+
+function tableHasFixedWidths(table) {
+  return tableStoredWidths(table).length > 0;
+}
+
+function tableColumnCount(table) {
+  const header = tableHeaderRow(table);
+  if (header) return header.cells.length;
+  return Math.max(0, ...Array.from(table.rows).map((row) => row.cells.length));
+}
+
+function tableColgroup(table) {
+  return Array.from(table.children).find((child) => child.tagName === 'COLGROUP') || null;
+}
+
+function ensureTableFixedWidths(table) {
+  const header = tableHeaderRow(table);
+  if (!header) return [];
+  const count = header.cells.length;
+  let colgroup = tableColgroup(table);
+  if (!colgroup || colgroup.children.length !== count) {
+    if (colgroup) colgroup.remove();
+    colgroup = document.createElement('colgroup');
+    for (const cell of Array.from(header.cells)) {
+      const col = document.createElement('col');
+      col.style.width = `${Math.max(48, Math.round(cell.getBoundingClientRect().width))}px`;
+      colgroup.append(col);
+    }
+    table.insertBefore(colgroup, table.firstChild);
+  }
+  table.classList.add('note-table-fixed');
+  return Array.from(colgroup.children);
+}
+
+function autoFitTable(table) {
+  for (const group of Array.from(table.children).filter((child) => child.tagName === 'COLGROUP')) {
+    group.remove();
+  }
+  table.classList.remove('note-table-fixed');
+}
+
+function removeTableResizeHandles(table) {
+  for (const handle of Array.from(table.querySelectorAll('.col-resize-handle'))) handle.remove();
+}
+
+function syncTableResizeHandles(editor) {
+  if (!editor || !editor.body) return;
+  for (const table of Array.from(editor.body.querySelectorAll('table'))) {
+    if (!editor.body.contains(table)) continue;
+    if (tableHasMergedCells(table)) {
+      removeTableResizeHandles(table);
+      continue;
+    }
+    const header = tableHeaderRow(table);
+    if (!header) {
+      removeTableResizeHandles(table);
+      continue;
+    }
+    const headerCells = Array.from(header.cells);
+    for (const handle of Array.from(table.querySelectorAll('.col-resize-handle'))) {
+      if (!handle.parentElement || !headerCells.includes(handle.parentElement)) handle.remove();
+    }
+    headerCells.forEach((cell, index) => {
+      let handle = Array.from(cell.children).find((child) => child.classList.contains('col-resize-handle'));
+      if (!handle) {
+        handle = document.createElement('span');
+        handle.className = 'col-resize-handle';
+        handle.contentEditable = 'false';
+        handle.tabIndex = 0;
+        handle.setAttribute('role', 'separator');
+        handle.setAttribute('aria-orientation', 'vertical');
+        handle.setAttribute('title', 'Drag to resize column');
+        cell.append(handle);
+      }
+      handle.setAttribute('aria-label', `Resize column ${index + 1}`);
+      handle.dataset.colIndex = String(index);
+    });
+  }
+}
+
+function resizeTableColumnBy(editor, handle, delta) {
+  const cell = handle.closest('th');
+  const table = handle.closest('table');
+  if (!cell || !table || tableHasMergedCells(table)) return;
+  const colIndex = Array.from(cell.parentElement.cells).indexOf(cell);
+  const cols = ensureTableFixedWidths(table);
+  const col = cols[colIndex];
+  if (!col) return;
+  const current = parseFloat(col.style.width) || cell.getBoundingClientRect().width;
+  const next = Math.max(64, Math.min(1200, Math.round(current + delta)));
+  if (next === Math.round(current)) return;
+  col.style.width = `${next}px`;
+  editor.body.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function startTableColumnResize(editor, handle, event) {
+  if (event.button !== undefined && event.button !== 0) return;
+  const cell = handle.closest('th');
+  const table = handle.closest('table');
+  if (!cell || !table || tableHasMergedCells(table)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const colIndex = Array.from(cell.parentElement.cells).indexOf(cell);
+  const startWidth = cell.getBoundingClientRect().width;
+  const cols = ensureTableFixedWidths(table);
+  const col = cols[colIndex];
+  if (!col) return;
+  const startX = event.clientX;
+  const start = parseFloat(col.style.width) || startWidth;
+  const pointerId = event.pointerId;
+  let moved = false;
+  handle.classList.add('is-dragging');
+  document.body.classList.add('table-resizing');
+  try { handle.setPointerCapture(pointerId); } catch { /* older browsers */ }
+  const move = (moveEvent) => {
+    if (moveEvent.pointerId !== pointerId) return;
+    moveEvent.preventDefault();
+    const next = Math.max(64, Math.min(1200, Math.round(start + moveEvent.clientX - startX)));
+    if (next !== Math.round(parseFloat(col.style.width) || start)) moved = true;
+    col.style.width = `${next}px`;
+  };
+  const finish = (upEvent) => {
+    if (upEvent && upEvent.pointerId !== pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+    handle.classList.remove('is-dragging');
+    document.body.classList.remove('table-resizing');
+    try { handle.releasePointerCapture(pointerId); } catch { /* ignore */ }
+    if (moved) {
+      editor.body.dispatchEvent(new Event('input', { bubbles: true }));
+      updateRichFormatState(editor);
+    }
+  };
+  window.addEventListener('pointermove', move, { passive: false });
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', finish);
+}
+
+function richTableContext(editor) {
+  const candidates = [];
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && editor.body.contains(selection.anchorNode)) {
+    candidates.push(selection.anchorNode);
+  }
+  if (editor.savedRange && editor.body.contains(editor.savedRange.startContainer)) {
+    candidates.push(editor.savedRange.startContainer);
+  }
+  for (const node of candidates) {
+    const cell = richTableCell(node, editor.body);
+    const table = cell ? cell.closest('table') : null;
+    if (cell && table && editor.body.contains(table)) return { cell, table };
+  }
+  return null;
+}
+
+function clearTableSelection() {
+  if (!tableSelection) return;
+  for (const cell of tableSelection.cells) cell.classList.remove('table-selected-cell');
+  tableSelection = null;
+}
+
+function tableSelectionPayload(selection) {
+  if (!selection) return { html: '', plain: '' };
+  const groups = selection.kind === 'row'
+    ? [selection.cells]
+    : selection.cells.map((cell) => [cell]);
+  const rowsHtml = groups.map((cells) => `<tr>${cells.map((cell) => (
+    `<td>${cell.innerHTML}</td>`
+  )).join('')}</tr>`).join('');
+  const plain = groups.map((cells) => cells.map((cell) => (
+    (cell.textContent || '').replace(/\s+/g, ' ').trim()
+  )).join('\t')).join('\n');
+  return {
+    html: `<table class="note-table"><tbody>${rowsHtml}</tbody></table>`,
+    plain,
+  };
+}
+
+async function copySelectedTableRegion(selection) {
+  const { html, plain } = tableSelectionPayload(selection);
+  if (!plain && !html) return;
+  try {
+    if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([plain], { type: 'text/plain' }),
+        'text/html': new Blob([html], { type: 'text/html' }),
+      })]);
+    } else {
+      await navigator.clipboard.writeText(plain);
+    }
+    toast('Copied');
+  } catch {
+    if (await copyPlainText(plain)) toast('Copied');
+    else toast('Copy failed');
+  }
+}
+
+function selectTableRegion(editor, table, cell, kind) {
+  clearTableSelection();
+  const row = cell.parentElement;
+  const rowIndex = Array.from(table.rows).indexOf(row);
+  const cellIndex = Array.from(row.cells).indexOf(cell);
+  let cells;
+  if (kind === 'row') {
+    cells = Array.from(row.cells);
+  } else {
+    cells = Array.from(table.rows)
+      .map((tableRow) => tableRow.cells[cellIndex])
+      .filter(Boolean);
+  }
+  if (!cells.length) return;
+  for (const item of cells) item.classList.add('table-selected-cell');
+  tableSelection = { editor, table, kind, cells, rowIndex, cellIndex };
+}
+
+function removeTableAndFocus(table) {
+  const host = table.parentNode;
+  const next = table.nextSibling;
+  table.remove();
+  let target = next;
+  while (target && target.nodeType === Node.TEXT_NODE && !(target.nodeValue || '').trim()) {
+    target = target.nextSibling;
+  }
+  if (!target || target.nodeType !== Node.ELEMENT_NODE || !/^(P|DIV)$/.test(target.tagName)) {
+    const paragraph = document.createElement('p');
+    paragraph.innerHTML = '<br>';
+    host.insertBefore(paragraph, next || null);
+    target = paragraph;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  range.collapse(true);
+  const selection = window.getSelection();
+  if (selection) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+}
+
+function insertTableRow(table, cell, position) {
+  const row = cell.parentElement;
+  const header = tableHeaderRow(table);
+  const columns = Math.max(1, ...Array.from(table.rows).map((item) => item.cells.length));
+  const nextRow = document.createElement('tr');
+  for (let index = 0; index < columns; index += 1) {
+    const nextCell = document.createElement('td');
+    nextCell.innerHTML = '<br>';
+    nextRow.append(nextCell);
+  }
+  let tbody = table.tBodies[0];
+  if (!tbody) {
+    tbody = document.createElement('tbody');
+    table.append(tbody);
+  }
+  if (row === header || row.parentElement.tagName === 'THEAD') {
+    const firstBodyRow = tbody.rows[0];
+    if (firstBodyRow) tbody.insertBefore(nextRow, firstBodyRow);
+    else tbody.append(nextRow);
+  } else if (position === 'above') {
+    row.parentElement.insertBefore(nextRow, row);
+  } else {
+    row.parentElement.insertBefore(nextRow, row.nextSibling);
+  }
+  return nextRow.cells[0];
+}
+
+function insertTableColumn(table, cell, position) {
+  const row = cell.parentElement;
+  const cellIndex = Array.from(row.cells).indexOf(cell);
+  const insertAt = position === 'left' ? cellIndex : cellIndex + 1;
+  if (tableHasFixedWidths(table)) {
+    const group = tableColgroup(table);
+    if (group) {
+      const nextCol = document.createElement('col');
+      nextCol.style.width = '110px';
+      group.insertBefore(nextCol, group.children[insertAt] || null);
+    }
+  }
+  let focusCell = null;
+  for (const tableRow of Array.from(table.rows)) {
+    const headerCell = tableRow === tableHeaderRow(table) || tableRow.cells[0]?.tagName === 'TH';
+    const nextCell = document.createElement(headerCell ? 'th' : 'td');
+    if (headerCell) nextCell.setAttribute('scope', 'col');
+    nextCell.innerHTML = '<br>';
+    const reference = tableRow.cells[insertAt] || null;
+    tableRow.insertBefore(nextCell, reference);
+    if (tableRow === row) focusCell = nextCell;
+  }
+  return focusCell;
+}
+
+function deleteTableRow(table, cell) {
+  const row = cell.parentElement;
+  const header = tableHeaderRow(table);
+  if (row === header) {
+    toast('Use Delete table to remove the header row');
+    return { focus: cell, changed: false };
+  }
+  const rows = Array.from(table.rows);
+  const rowIndex = rows.indexOf(row);
+  const cellIndex = Array.from(row.cells).indexOf(cell);
+  row.remove();
+  if (!table.rows.length) {
+    removeTableAndFocus(table);
+    return { focus: null, changed: true, removed: true };
+  }
+  const after = Array.from(table.rows);
+  const targetRow = after[Math.min(rowIndex, after.length - 1)];
+  const targetCell = targetRow.cells[Math.min(cellIndex, targetRow.cells.length - 1)] || targetRow.cells[0];
+  return { focus: targetCell, changed: true };
+}
+
+function deleteTableColumn(table, cell) {
+  const row = cell.parentElement;
+  const cellIndex = Array.from(row.cells).indexOf(cell);
+  const rows = Array.from(table.rows);
+  const columns = Math.max(1, ...rows.map((item) => item.cells.length));
+  if (columns <= 1) {
+    removeTableAndFocus(table);
+    return { focus: null, changed: true, removed: true };
+  }
+  if (tableHasFixedWidths(table)) {
+    const group = tableColgroup(table);
+    if (group && group.children[cellIndex]) group.children[cellIndex].remove();
+  }
+  for (const tableRow of rows) {
+    if (tableRow.cells[cellIndex]) tableRow.cells[cellIndex].remove();
+  }
+  const targetRow = row.isConnected ? row : rows[0];
+  const targetCell = targetRow.cells[Math.min(cellIndex, targetRow.cells.length - 1)] || targetRow.cells[0];
+  return { focus: targetCell, changed: true };
+}
+
+function runTableMenuAction(editor, cell, action) {
+  if (action === 'copy-selected') {
+    if (tableSelection) copySelectedTableRegion(tableSelection);
+    closeTableMenu();
+    return;
+  }
+  const table = cell.closest('table');
+  if (!table) {
+    closeTableMenu();
+    return;
+  }
+  if (action === 'select-row' || action === 'select-column') {
+    selectTableRegion(editor, table, cell, action === 'select-row' ? 'row' : 'column');
+    closeTableMenu();
+    editor.body.focus({ preventScroll: true });
+    return;
+  }
+  if (action === 'auto-fit') {
+    autoFitTable(table);
+    closeTableMenu();
+    editor.body.focus({ preventScroll: true });
+    const firstCell = table.querySelector('th, td');
+    if (firstCell && firstCell.isConnected) placeCaretInCell(firstCell);
+    editor.body.dispatchEvent(new Event('input', { bubbles: true }));
+    syncTableResizeHandles(editor);
+    updateRichFormatState(editor);
+    return;
+  }
+  if (action !== 'delete-table' && tableHasMergedCells(table)) {
+    toast('Merged cells can’t be changed here');
+    closeTableMenu();
+    return;
+  }
+  clearTableSelection();
+  let result = { focus: null, changed: false };
+  if (action === 'row-above') result = { focus: insertTableRow(table, cell, 'above'), changed: true };
+  else if (action === 'row-below') result = { focus: insertTableRow(table, cell, 'below'), changed: true };
+  else if (action === 'column-left') result = { focus: insertTableColumn(table, cell, 'left'), changed: true };
+  else if (action === 'column-right') result = { focus: insertTableColumn(table, cell, 'right'), changed: true };
+  else if (action === 'delete-row') result = deleteTableRow(table, cell);
+  else if (action === 'delete-column') result = deleteTableColumn(table, cell);
+  else if (action === 'delete-table') {
+    removeTableAndFocus(table);
+    result = { focus: null, changed: true, removed: true };
+  }
+  closeTableMenu();
+  if (result.focus && result.focus.isConnected) {
+    editor.body.focus({ preventScroll: true });
+    placeCaretInCell(result.focus);
+  }
+  if (result.changed) {
+    editor.body.dispatchEvent(new Event('input', { bubbles: true }));
+    updateRichFormatState(editor);
+    syncTableResizeHandles(editor);
+  }
+}
+
+function resetTableMenuConfirm(restoreLabel = true) {
+  if (!tableMenuConfirm) return;
+  clearTimeout(tableMenuConfirm.timer);
+  if (restoreLabel && tableMenuConfirm.button && tableMenuConfirm.button.isConnected) {
+    tableMenuConfirm.button.textContent = tableMenuConfirm.original;
+    tableMenuConfirm.button.classList.remove('is-confirming');
+  }
+  tableMenuConfirm = null;
+}
+
+function closeTableMenu(restoreFocus = false) {
+  resetTableMenuConfirm();
+  const menu = $('#table-menu');
+  const open = tableMenuOpen;
+  if (menu) menu.hidden = true;
+  tableMenuOpen = null;
+  if (open?.button) open.button.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && open?.button && open.button.isConnected) {
+    open.button.focus({ preventScroll: true });
+  }
+}
+
+function positionTableMenu(button) {
+  const menu = $('#table-menu');
+  if (!menu || !button) return;
+  const rect = button.getBoundingClientRect();
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + rect.width / 2 - width / 2));
+  let top = rect.bottom + 6;
+  if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function handleTableMenuClick(editor, cell, action, button) {
+  const destructive = action === 'delete-row' || action === 'delete-column' || action === 'delete-table';
+  if (destructive) {
+    if (!tableMenuConfirm || tableMenuConfirm.action !== action || tableMenuConfirm.button !== button) {
+      resetTableMenuConfirm();
+      const original = button.textContent;
+      button.textContent = action === 'delete-table' ? 'Confirm delete table?' : `Confirm ${action.replace('-', ' ')}?`;
+      button.classList.add('is-confirming');
+      tableMenuConfirm = {
+        action,
+        button,
+        original,
+        timer: setTimeout(() => resetTableMenuConfirm(), 4000),
+      };
+      return;
+    }
+    resetTableMenuConfirm(false);
+  }
+  runTableMenuAction(editor, cell, action);
+}
+
+function buildTableMenu(editor, cell) {
+  const menu = $('#table-menu');
+  const list = $('#table-menu-items');
+  const title = $('#table-menu-title');
+  if (!menu || !list) return;
+  const table = cell.closest('table');
+  const merged = tableHasMergedCells(table);
+  const fixedWidths = tableHasFixedWidths(table);
+  const selected = tableSelection && tableSelection.editor === editor && tableSelection.table === table
+    ? tableSelection : null;
+  if (title) title.textContent = selected
+    ? `${selected.kind === 'row' ? 'Row' : 'Column'} selected`
+    : 'Table';
+  list.replaceChildren();
+  const addGroup = (label, entries) => {
+    if (!entries.length) return;
+    const group = document.createElement('div');
+    group.className = 'table-menu-group';
+    const heading = document.createElement('div');
+    heading.className = 'table-menu-label';
+    heading.textContent = label;
+    group.append(heading);
+    for (const entry of entries) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'table-menu-item' + (entry.danger ? ' danger' : '');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = entry.label;
+      if (entry.disabled) {
+        button.disabled = true;
+        button.title = 'Merged cells can’t be changed here';
+      } else {
+        button.addEventListener('click', () => handleTableMenuClick(editor, cell, entry.action, button));
+      }
+      group.append(button);
+    }
+    list.append(group);
+  };
+  if (selected) {
+    addGroup('Selection', [
+      { action: 'copy-selected', label: `Copy ${selected.kind}` },
+    ]);
+  }
+  addGroup('Insert', [
+    { action: 'row-above', label: 'Row above', disabled: merged },
+    { action: 'row-below', label: 'Row below', disabled: merged },
+    { action: 'column-left', label: 'Column left', disabled: merged },
+    { action: 'column-right', label: 'Column right', disabled: merged },
+  ]);
+  addGroup('Select', [
+    { action: 'select-row', label: 'This row' },
+    { action: 'select-column', label: 'This column' },
+  ]);
+  addGroup('Widths', [
+    {
+      action: 'auto-fit',
+      label: fixedWidths ? 'Auto-fit columns' : 'Auto-fit (default)',
+      disabled: merged || !fixedWidths,
+    },
+  ]);
+  addGroup('Delete', [
+    { action: 'delete-row', label: 'Row', disabled: merged, danger: true },
+    { action: 'delete-column', label: 'Column', disabled: merged, danger: true },
+    { action: 'delete-table', label: 'Table', danger: true },
+  ]);
+}
+
+function openTableMenu(editor, cell) {
+  const menu = $('#table-menu');
+  const button = editor.toolbar?.querySelector('[data-note-format="table"]');
+  if (!menu || !button || !cell?.isConnected) return;
+  resetTableMenuConfirm();
+  buildTableMenu(editor, cell);
+  const wasOpen = Boolean(tableMenuOpen);
+  tableMenuOpen = { editor, cell, button };
+  menu.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  positionTableMenu(button);
+  if (wasOpen) return;
+  const first = menu.querySelector('.table-menu-item:not(:disabled)');
+  if (first) first.focus({ preventScroll: true });
+}
+
+document.addEventListener('pointerdown', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const keepMenu = Boolean(target.closest('#table-menu'));
+  const keepButton = Boolean(target.closest('.note-format-btn[data-note-format="table"]'));
+  if (tableMenuOpen && !keepMenu && !keepButton) closeTableMenu();
+  if (tableSelection && !keepMenu && !keepButton) clearTableSelection();
+}, true);
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    if (tableMenuOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeTableMenu(true);
+      return;
+    }
+    if (tableSelection) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearTableSelection();
+      return;
+    }
+  }
+  if (!tableMenuOpen) return;
+  const menu = $('#table-menu');
+  if (!menu || menu.hidden) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+    event.preventDefault();
+    event.stopPropagation();
+    const items = Array.from(menu.querySelectorAll('.table-menu-item:not(:disabled)'));
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement);
+    let next = current;
+    if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    items[next].focus({ preventScroll: true });
+    return;
+  }
+  if (event.key === 'Tab') {
+    closeTableMenu(true);
+  }
+}, true);
+
+window.addEventListener('scroll', (event) => {
+  if (!tableMenuOpen) return;
+  const menu = $('#table-menu');
+  const target = event.target;
+  if (menu && target instanceof Node && (target === menu || menu.contains(target))) return;
+  closeTableMenu();
+}, true);
+
+window.addEventListener('resize', () => {
+  if (tableMenuOpen) closeTableMenu();
+});
+
 function insertRichTable(editor) {
   const body = editor.body;
   const rich = window.WorkspaceRichText;
@@ -10503,6 +11129,7 @@ function insertRichTable(editor) {
   range.insertNode(template.content);
   editor.savedRange = null;
   if (firstCell && firstCell.isConnected) placeCaretInCell(firstCell);
+  syncTableResizeHandles(editor);
   body.dispatchEvent(new Event('input', { bubbles: true }));
   updateRichFormatState(editor);
 }
@@ -10521,6 +11148,17 @@ function applyRichFormat(editor, kind) {
     return;
   }
   if (kind === 'table') {
+    if (tableMenuOpen) {
+      const sameEditor = tableMenuOpen.editor === editor;
+      closeTableMenu(sameEditor);
+      if (sameEditor) return;
+    }
+    const context = richTableContext(editor);
+    if (context) {
+      openTableMenu(editor, context.cell);
+      return;
+    }
+    clearTableSelection();
     insertRichTable(editor);
     return;
   }
@@ -10700,7 +11338,10 @@ function handleRichPaste(editor, event) {
       else insertPlainTextAsBlocks(plain);
     }
   }
-  requestAnimationFrame(() => updateRichFormatState(editor));
+  requestAnimationFrame(() => {
+    syncTableResizeHandles(editor);
+    updateRichFormatState(editor);
+  });
 }
 
 function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel }) {
@@ -10712,6 +11353,10 @@ function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel
   for (const button of Array.from(toolbar.querySelectorAll('.note-format-btn'))) {
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => applyRichFormat(editor, button.dataset.noteFormat));
+    if (button.dataset.noteFormat === 'table') {
+      button.setAttribute('aria-haspopup', 'menu');
+      button.setAttribute('aria-expanded', 'false');
+    }
   }
   if (linkApply) linkApply.addEventListener('click', () => applyRichLink(editor));
   if (linkCancel) {
@@ -10727,9 +11372,36 @@ function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel
       applyRichLink(editor);
     });
   }
-  body.addEventListener('keydown', (event) => handleRichKeydown(editor, event));
+  body.addEventListener('keydown', (event) => {
+    const handle = event.target.closest?.('.col-resize-handle');
+    if (handle && body.contains(handle)) {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        resizeTableColumnBy(editor, handle, event.key === 'ArrowLeft' ? -10 : 10);
+      }
+      event.stopPropagation();
+      return;
+    }
+    handleRichKeydown(editor, event);
+  });
   body.addEventListener('paste', (event) => handleRichPaste(editor, event));
-  body.addEventListener('input', () => updateRichFormatState(editor));
+  body.addEventListener('input', () => {
+    if (tableSelection && tableSelection.editor === editor) clearTableSelection();
+    syncTableResizeHandles(editor);
+    updateRichFormatState(editor);
+  });
+  body.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest?.('.col-resize-handle');
+    if (handle && body.contains(handle)) startTableColumnResize(editor, handle, event);
+  });
+  body.addEventListener('copy', (event) => {
+    if (!tableSelection || tableSelection.editor !== editor) return;
+    const { html, plain } = tableSelectionPayload(tableSelection);
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/html', html);
+    event.clipboardData.setData('text/plain', plain);
+  });
   body.addEventListener('click', (event) => {
     const link = event.target.closest('a');
     if (link) event.preventDefault();
@@ -10764,9 +11436,12 @@ function richReminderHtml(body) {
 
 function resetRichEditor(editor) {
   if (!editor) return;
+  if (tableMenuOpen && tableMenuOpen.editor === editor) closeTableMenu();
+  if (tableSelection && tableSelection.editor === editor) clearTableSelection();
   editor.savedRange = null;
   editor.linkRange = null;
   if (editor.linkRow) editor.linkRow.hidden = true;
+  syncTableResizeHandles(editor);
 }
 
 function resetNoteMore() {
@@ -10812,6 +11487,7 @@ function openNoteEditor(id) {
   $('#n-body').innerHTML = note
     ? (note.body_format === 'html' ? normalizeNoteHtml(note.body) : noteMarkdownEditorHtml(note.body))
     : '';
+  syncTableResizeHandles(editor);
   $('#n-delete').hidden = !note;
   $('#n-delete').textContent = 'Delete Note';
   const folderSelect = $('#n-folder');

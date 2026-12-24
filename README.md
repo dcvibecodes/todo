@@ -2,6 +2,15 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.25.1
+
+- **Table editing menu** - When the caret is inside a table, the grid formatting button opens an in-app table menu instead of inserting another table. It offers Row above/below, Column left/right, Select row/column, Auto-fit columns and Delete row/column/table. Outside a table the button still inserts the 2×2 starter or converts selected TSV.
+- **Select and copy a row or column** - Selecting highlights the whole row or column; Copy (menu or Ctrl/Cmd+C) writes that slice as HTML and tab-separated text. Clicking elsewhere or typing clears the highlight.
+- **Resize columns** - Drag the subtle handle at the right edge of any header cell (or focus it and use Left/Right arrows). First resize stores every column width in a safe `<colgroup>` and switches that table to fixed layout; widths survive save, reopen, cards and reminders. **Auto-fit columns** removes stored widths and returns to automatic sizing.
+- **Safe deletes and merged tables** - Row/column/table deletes use the normal in-app two-step confirm (no browser dialog). Tables with merged cells keep selection, copy and Delete table, but structural row/column changes are disabled with an explanation instead of mangling spans.
+- **Sizing model** - Default tables are auto-fit: browser table layout sizes columns to content, fills at least the card width, wraps long text and scrolls sideways inside the table wrapper on phones. Manual widths only take effect after a resize and can be reset from the menu.
+- **Tests** - `npm test` plus local desktop/phone browser checks cover menu actions, row/column insert/delete, selection/copy, two-step confirm, resize persistence, auto-fit reset, merged-cell guards and no page overflow.
+
 ## What's New in v5.25.0
 
 - **Tables in Notes** - GitHub-style pipe tables in text/API notes render as real tables with header alignment, inline bold/italic/code/links, escaped pipes, malformed-table fallback, and inner horizontal scrolling on phones. Rich Notes get a shared Table toolbar button that inserts a 2×2 starter and converts selected tab-separated lines into a table.
