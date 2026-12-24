@@ -17,6 +17,14 @@ test('search filter tabs do not count as outside clicks', () => {
   assert.match(app, /class: 'segmented search-filters'/);
   const handler = app.slice(app.indexOf("const overlays = $$('.search-bar-overlay.open')"));
   assert.ok(handler.includes('.search-filters'), 'filter controls are exempt from outside-click close');
+  assert.match(handler, /state\.search && event\.target\.closest && event\.target\.closest\('#content'\)/);
+});
+
+test('clicking a note search result opens its real Notes folder and highlights it', () => {
+  assert.match(app, /noteRow\(note, \{ showFolder: true, searchResult: true \}\)/);
+  assert.match(app, /if \(options\.searchResult\) \{/);
+  assert.match(app, /pendingInlineFocus = \{ type: 'note', id: note\.id \};/);
+  assert.match(app, /go\('notes\/folder\/' \+ note\.folder_id\);/);
 });
 
 test('explicit search closing paths are preserved', () => {

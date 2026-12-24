@@ -4209,7 +4209,7 @@ function renderSearchResults(content) {
       build: () => {
         const nodes = [el('h3', { class: 'group-title', text: `Notes (${totals.notes})` })];
         const group = el('div', { class: 'reminder-group' });
-        for (const note of notes) group.append(noteRow(note, { showFolder: true }));
+        for (const note of notes) group.append(noteRow(note, { showFolder: true, searchResult: true }));
         nodes.push(group);
         return nodes;
       },
@@ -5489,6 +5489,14 @@ function noteRow(note, options = {}) {
       if (Date.now() - lastSwipeEnd < 400) return;
       if (row.classList.contains('swipe-open')) {
         resetSwipe(row);
+        return;
+      }
+      if (options.searchResult) {
+        if (!headerTapAllowed(event, row)) return;
+        // Search is a jumping-off point: open the note in its real folder,
+        // scroll it into view and highlight it instead of toggling in place.
+        pendingInlineFocus = { type: 'note', id: note.id };
+        go('notes/folder/' + note.folder_id);
         return;
       }
       // Outside Title Only, only the header (title/meta) toggles the note;
@@ -14147,6 +14155,9 @@ document.addEventListener('click', (event) => {
   // Result filter tabs belong to the open search UI; tapping one must not
   // count as an outside click that clears the query and closes the bar.
   if (event.target.closest && event.target.closest('.search-open-btn, .search-filters')) return;
+  // Clicking a search result card/action is also inside the search workspace:
+  // let its handler navigate/open/toggle without clearing the query first.
+  if (state.search && event.target.closest && event.target.closest('#content')) return;
   closeSearchOverlay(true);
 });
 $('#select-toggle').addEventListener('click', () => {

@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.26.2
+
+- **Search result clicks stay in search** - Clicks inside the results content (`#content` while a search is active) are exempt from the search outside-click handler, so tapping a result card/action no longer clears the query and dumps you back on All.
+- **Note results open in their Notes folder** - Clicking a note search result now navigates to `#/notes/folder/<id>`, switches to the Notes tenant, clears the search overlay and scrolls/highlights the note in its real folder using the existing inline-target focus marker.
+- **Tests** - Expanded `test/search-ui-state.test.js`; Playwright verified phone filter/typing/Escape/X paths and desktop note-result navigation (`#/notes/folder/2`, Notes tenant, highlighted note).
+
 ## What's New in v5.26.1
 
 - **Search stays open when filtering results** - The document-level outside-click handler no longer clears search when a result filter tab (All / Reminders / Notes / Docs) is tapped. Filtering keeps the query, active tab and search bar intact.
