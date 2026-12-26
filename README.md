@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.27.1
+
+- **Update prompt dismisses reliably offline** - Later/Dismiss now cancels any in-flight reload attempt and its 5s watchdog, stores the dismissed version in sessionStorage, hides the dialog and keeps the floating **Update ready — Reload** pill; same-version focus/visibility/online checks never resurrect the dialog. Offline **Reload now** shows an inline offline note instead of spinning/navigating; the watchdog restores buttons/retry hint only while the dialog is still open and never reopens a dismissed modal. Content-hashed `app.js`/service-worker cache rolls automatically; version 5.27.1.
+- **Tests** - `npm test` (syntax checks and node tests including update-prompt offline/dismiss coverage).
+
 ## What's New in v5.27.0
 
 - **Keyboard shortcuts sheet** - Press `?` to open an in-app **Keyboard shortcuts** sheet listing Workspace's keys, grouped like Relay's sheet and styled with Workspace's existing sheet, border, background and font tokens in light, dark and phone layout. Escape, backdrop or Done closes it.

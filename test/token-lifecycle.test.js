@@ -182,7 +182,15 @@ test('token UI and update prompt carry the new controls and reload hardening', (
   assert.match(js, /data-update-reload-hint/);
   assert.match(js, /UPDATE_RELOAD_WATCHDOG_MS = 5000/);
   assert.match(js, /resetUpdateReloadState/);
-  assert.match(js, /updateState\.ready\.disabled = true;\s*updateState\.ready\.textContent = 'Reloading…'/);
+  assert.match(js, /if \(ready\) \{\s*ready\.disabled = true;\s*ready\.textContent = 'Reloading…';/s);
+  assert.match(js, /const UPDATE_DISMISS_KEY = 'workspace-update-dismissed-version';/);
+  assert.match(js, /const UPDATE_OFFLINE_HINT_HTML =/);
+  assert.match(js, /function dismissPrompt\(\) \{[\s\S]*?cancelReloadAttempt\(\);[\s\S]*?writeDismissedVersion\(updateState\.dismissedVersion\);[\s\S]*?updateState\.overlay\.hidden = true;[\s\S]*?updateState\.ready\.hidden = false;/s);
+  assert.match(js, /function resetUpdateReloadState\(\) \{[\s\S]*?if \(updateState\.dismissed \|\| \(updateState\.version && updateState\.dismissedVersion === updateState\.version\)\)[\s\S]*?return;[\s\S]*?showPrompt\(/, 'watchdog restores only when not dismissed; no showPrompt call inside reset');
+  const resetBlock = /function resetUpdateReloadState\(\) \{([\s\S]*?)\n  \}/.exec(js);
+  assert.ok(resetBlock && !/showPrompt\(/.test(resetBlock[1]), 'resetUpdateReloadState never reopens a dismissed modal');
+  assert.match(js, /if \(navigator\.onLine === false\)/);
+  assert.match(js, /Offline — try again when online/);
   assert.match(js, /_ws_reload/);
   assert.match(sw, /SKIP_WAITING/);
   assert.match(css, /token-loading-line/);
