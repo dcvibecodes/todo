@@ -1849,13 +1849,12 @@ function pullAllowed() {
   if (!PULL_MEDIA.matches) return false;
   if (!state.authenticated || refreshing || pullBusy) return false;
   if (document.body.classList.contains('sheet-open')) return false;
-  if (listDrag || manualItemDrag) return false;
+  if (listDrag) return false;
   return true;
 }
 
 function onPullStart(event) {
   if (event.touches.length !== 1) return;
-  if (event.target.closest && event.target.closest('.manual-order-grip')) return;
   const scroller = event.currentTarget;
   if (!pullAllowed()) return;
   const chain = pullScrollChain(event.target, scroller);
@@ -2551,34 +2550,6 @@ function tenantForView(view) {
   return 'reminders';
 }
 
-function manualListForView(view) {
-  if (state.search) return null;
-  if (typeof view === 'number') return state.showCompleted ? null : listById(view);
-  const folderId = viewFolderId(view);
-  if (!folderId) return null;
-  const list = listById(folderId);
-  if (!list) return null;
-  return tenantOf(list) === 'notes' || tenantOf(list) === 'docs' ? list : null;
-}
-
-function manualModeForView(view) {
-  const list = manualListForView(view);
-  return Boolean(list && list.manual_order);
-}
-
-function manualTenantForView(view) {
-  if (typeof view === 'number') return 'reminders';
-  return tenantForView(view);
-}
-
-function sortManual(items) {
-  return [...items].sort((a, b) => {
-    const av = a.manual_position === null || a.manual_position === undefined ? -Infinity : a.manual_position;
-    const bv = b.manual_position === null || b.manual_position === undefined ? -Infinity : b.manual_position;
-    return av === bv ? (a.id - b.id) : (av - bv);
-  });
-}
-
 function effectiveSort(view) {
   const key = viewSortKey(view);
   const override = key ? state.sortOverrides[key] : null;
@@ -2699,7 +2670,6 @@ function viewItems() {
   } else if (typeof view === 'number') {
     items = state.reminders
       .filter((reminder) => reminder.list_id === view && !reminder.completed);
-    if (manualModeForView(view)) return sortManual(items);
   } else {
     items = [];
   }
@@ -4328,8 +4298,6 @@ function syncSortToolbar(view = state.view) {
   const toggle = $('#sort-toggle');
   const sortBar = $('#sort-bar');
   if (!toggle) return;
-  const list = manualListForView(view);
-  const manual = Boolean(list && list.manual_order);
   const show = view !== 'home' && !state.search
     && !(typeof view === 'number' && state.showCompleted)
     && !(sortBar && sortBar.hidden);
@@ -4339,66 +4307,12 @@ function syncSortToolbar(view = state.view) {
     return;
   }
   const icon = $('#sort-toggle-icon');
-  if (icon) icon.setAttribute('href', manual ? '#i-grip-dots' : '#i-sort');
+  if (icon) icon.setAttribute('href', '#i-sort');
   const sort = effectiveSort(view);
-  const label = manual
-    ? 'Sorted manually. Tap to change sorting.'
-    : `Sorted automatically by ${sortFieldLabel(sort.field)}, ${sortDirLabel(sort.field, sort.dir)}. Tap to change sorting.`;
+  const label = `Sorted by ${sortFieldLabel(sort.field)}, ${sortDirLabel(sort.field, sort.dir)}. Tap to change sorting.`;
   toggle.setAttribute('aria-label', label);
   toggle.title = label;
   toggle.setAttribute('aria-expanded', sortPopoverEl && sortPopoverEl.anchor === toggle ? 'true' : 'false');
-}
-
-function manualItemsForView(view) {
-  if (typeof view === 'number') {
-    return state.reminders.filter((item) => item.list_id === view && !item.completed);
-  }
-  return view.startsWith('notes')
-    ? state.notes.filter((item) => item.folder_id === viewFolderId(view))
-    : state.docs.filter((item) => item.folder_id === viewFolderId(view));
-}
-
-function manualIdsForView(view) {
-  const list = manualListForView(view);
-  if (!list) return [];
-  const items = manualItemsForView(view);
-  let ordered;
-  if (list.manual_order_revision > 0) {
-    ordered = sortManual(items);
-  } else if (typeof view === 'number') {
-    ordered = sortItems(items, effectiveSort(view));
-  } else if (view.startsWith('notes')) {
-    ordered = sortNotes(items, effectiveSort(view));
-  } else {
-    ordered = sortDocs(items, effectiveSort(view));
-  }
-  return ordered.map((item) => item.id);
-}
-
-async function setManualOrder(enabled) {
-  const view = state.view;
-  const list = manualListForView(view);
-  const button = $('#sort-toggle');
-  if (!list || !state.storeEpoch || !button) return false;
-  const body = {
-    enabled,
-    base_revision: Number(list.manual_order_revision) || 0,
-    base_epoch: state.storeEpoch,
-  };
-  if (enabled) body.ids = manualIdsForView(view);
-  button.disabled = true;
-  try {
-    await api(`/api/lists/${list.id}/manual-order`, { method: 'PUT', body });
-    await loadState();
-    requestRowAnimation();
-    render();
-    return true;
-  } catch (err) {
-    toast(err.message || 'Could not save manual order');
-    return false;
-  } finally {
-    button.disabled = false;
-  }
 }
 
 let sortPopoverEl = null;
@@ -4417,13 +4331,8 @@ function closeSortPopover(restoreFocus = false) {
   }
 }
 
-async function chooseSort(field, dir) {
-  const wasManual = manualModeForView(state.view);
+function chooseSort(field, dir) {
   closeSortPopover(true);
-  if (wasManual) {
-    const switched = await setManualOrder(false);
-    if (!switched) return;
-  }
   const patch = field ? { field } : { dir };
   if (field === 'due') patch.dir = 'asc';
   else if (field === 'completed') patch.dir = 'desc';
@@ -4432,14 +4341,13 @@ async function chooseSort(field, dir) {
   render();
 }
 
-function sortPopoverRow({ label, icon, role = 'menuitem', checked = false, trailing = null, className = '', onclick }) {
+function sortPopoverRow({ label, icon, role = 'menuitem', checked = false, onclick }) {
   const leading = el('span', { class: 'sort-menu-leading' }, icon ? [el('span', { html: ICON(icon, 'ic') })] : []);
   const tail = el('span', { class: 'sort-menu-tail' });
   if (checked) tail.append(el('span', { class: 'sort-menu-tick', html: ICON('check', 'ic') }));
-  if (trailing) tail.append(el('span', { class: 'sort-menu-chevron', html: ICON(trailing, 'ic') }));
   const attrs = {
     type: 'button',
-    class: 'status-menu-item sort-menu-item' + (className ? ` ${className}` : ''),
+    class: 'status-menu-item sort-menu-item',
     role,
     onclick,
   };
@@ -4458,73 +4366,35 @@ function openSortPopover(anchor) {
   }
   closeSortPopover();
   const view = state.view;
-  const list = manualListForView(view);
-  const manual = Boolean(list && list.manual_order);
   const sort = effectiveSort(view);
-  let autoOpen = !manual;
   const menu = el('div', {
     class: 'status-menu sort-menu',
     role: 'menu',
     'aria-label': 'Sorting',
   });
 
-  const focusFirst = () => {
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
-    const first = menu.querySelector('button');
-    if (first) first.focus();
-  };
+  menu.append(el('div', { class: 'sort-menu-section', text: 'Sort by' }));
+  const options = $$('#sort-field option');
+  for (const option of options) {
+    const field = option.value;
+    menu.append(sortPopoverRow({
+      label: option.textContent,
+      role: 'menuitemradio',
+      checked: sort.field === field,
+      onclick: () => chooseSort(field, null),
+    }));
+  }
+  menu.append(el('div', { class: 'sort-menu-section', text: 'Order' }));
+  const labels = SORT_DIR_LABELS[sort.field] || SORT_DIR_LABELS.due;
+  for (const dir of ['asc', 'desc']) {
+    menu.append(sortPopoverRow({
+      label: labels[dir],
+      role: 'menuitemradio',
+      checked: sort.dir === dir,
+      onclick: () => chooseSort(null, dir),
+    }));
+  }
 
-  const build = () => {
-    menu.replaceChildren();
-    if (list) {
-      menu.append(sortPopoverRow({
-        label: 'Manual',
-        icon: 'grip-dots',
-        checked: manual,
-        onclick: () => {
-          closeSortPopover(true);
-          setManualOrder(true);
-        },
-      }));
-      menu.append(sortPopoverRow({
-        label: 'Automatic',
-        icon: 'sort',
-        checked: !manual,
-        trailing: 'chevron',
-        onclick: () => {
-          autoOpen = !autoOpen;
-          build();
-          focusFirst();
-        },
-      }));
-    }
-    if (!autoOpen) return;
-    menu.append(el('div', { class: 'sort-menu-section', text: 'Sort by' }));
-    const options = $$('#sort-field option');
-    for (const option of options) {
-      const field = option.value;
-      menu.append(sortPopoverRow({
-        label: option.textContent,
-        role: 'menuitemradio',
-        checked: sort.field === field,
-        className: 'sort-subitem',
-        onclick: () => chooseSort(field, null),
-      }));
-    }
-    menu.append(el('div', { class: 'sort-menu-section', text: 'Order' }));
-    const labels = SORT_DIR_LABELS[sort.field] || SORT_DIR_LABELS.due;
-    for (const dir of ['asc', 'desc']) {
-      menu.append(sortPopoverRow({
-        label: labels[dir],
-        role: 'menuitemradio',
-        checked: sort.dir === dir,
-        className: 'sort-subitem',
-        onclick: () => chooseSort(null, dir),
-      }));
-    }
-  };
-
-  build();
   document.body.append(menu);
   menu.anchor = anchor;
   sortPopoverEl = menu;
@@ -4844,10 +4714,7 @@ function renderNotesView(content, view) {
   const title = folder ? folder.name : 'All';
   $('#view-title').textContent = title;
   document.title = `Workspace — ${title}`;
-  const manual = Boolean(folder && folder.manual_order);
-  const notes = manual
-    ? sortManual(notesForView(view))
-    : sortNotes(notesForView(view), effectiveSort(view));
+  const notes = sortNotes(notesForView(view), effectiveSort(view));
   setPulseText($('#view-count'), notes.length ? String(notes.length) : '');
   if (folder) {
     $('#view-menu').hidden = false;
@@ -4859,12 +4726,6 @@ function renderNotesView(content, view) {
       el('h3', { class: 'empty-heading', text: 'No notes yet' }),
       el('p', { text: 'Notes live in folders and can carry file attachments.' }),
     ]));
-    return;
-  }
-  if (manual) {
-    const group = el('div', { class: 'reminder-group' });
-    for (const note of notes) group.append(noteRow(note, { showFolder: !folder }));
-    content.append(group);
     return;
   }
   startCardBatch({
@@ -4882,10 +4743,7 @@ function renderDocsView(content, view) {
   const title = folder ? folder.name : 'All';
   $('#view-title').textContent = title;
   document.title = `Workspace — ${title}`;
-  const manual = Boolean(folder && folder.manual_order);
-  const docs = manual
-    ? sortManual(docsForView(view))
-    : sortDocs(docsForView(view), effectiveSort(view));
+  const docs = sortDocs(docsForView(view), effectiveSort(view));
   setPulseText($('#view-count'), docs.length ? String(docs.length) : '');
   if (folder) {
     $('#view-menu').hidden = false;
@@ -4898,12 +4756,6 @@ function renderDocsView(content, view) {
       el('p', { class: 'docs-format-list', text: docsFormatMessage() }),
       el('p', { class: 'notify-hint', text: 'New images and PDFs may be stored as smaller optimized copies; downloads return the optimized bytes. Text files are compressed losslessly. HEIC/HEIF photos are converted to JPG. Change this in Settings → Uploads.' }),
     ]));
-    return;
-  }
-  if (manual) {
-    const group = el('div', { class: 'reminder-group' });
-    for (const doc of docs) group.append(docRow(doc, { showFolder: !folder }));
-    content.append(group);
     return;
   }
   startCardBatch({
@@ -5533,7 +5385,6 @@ function noteRow(note, options = {}) {
     content: [body],
   });
   row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
-  attachManualOrderControls(row, 'note', note.id, note.title);
   return row;
 }
 
@@ -5636,7 +5487,6 @@ function docRow(doc, options = {}) {
   if (docDownload) docDownload.title = 'Download · drag out to copy';
   makeFileDraggable(docIcon, doc, { onDragEnd: docDragEnd });
   makeFileDraggable(docDownload, doc, { onDragEnd: docDragEnd });
-  attachManualOrderControls(row, 'doc', doc.id, doc.name);
   return row;
 }
 
@@ -6211,231 +6061,6 @@ async function saveDoc(event) {
     button.textContent = 'Save';
     syncDocSave();
   }
-}
-
-function manualRowsFor(row) {
-  if (!row || !row.parentElement) return [];
-  return Array.from(row.parentElement.children).filter((node) => node.classList && node.classList.contains('reminder'));
-}
-
-function manualRowIds(row, kind) {
-  const key = kind === 'reminder' ? 'reminderId' : kind === 'note' ? 'noteId' : 'docId';
-  return manualRowsFor(row).map((node) => Number(node.dataset[key])).filter(Boolean);
-}
-
-function updateManualMoveButtons(row) {
-  const rows = manualRowsFor(row);
-  const index = rows.indexOf(row);
-  const top = row.querySelector('.manual-order-move[data-dir="top"]');
-  const bottom = row.querySelector('.manual-order-move[data-dir="bottom"]');
-  if (top) top.disabled = index <= 0;
-  if (bottom) bottom.disabled = index < 0 || index >= rows.length - 1;
-}
-
-let manualOrderSaving = false;
-let manualItemDrag = null;
-
-function cleanupManualItemDrag() {
-  if (!manualItemDrag) return;
-  const drag = manualItemDrag;
-  manualItemDrag = null;
-  window.removeEventListener('pointermove', drag.onMove);
-  window.removeEventListener('pointerup', drag.onUp);
-  window.removeEventListener('pointercancel', drag.onCancel);
-  try { drag.grip.releasePointerCapture(drag.pointerId); } catch { /* already released */ }
-  drag.ghost.remove();
-  drag.row.classList.remove('item-dragging');
-  manualRowsFor(drag.row).forEach((node) => node.classList.remove('drop-before', 'drop-after'));
-  document.body.classList.remove('item-drag-active');
-}
-
-function startManualItemDrag(event, row, kind, grip) {
-  if (manualOrderSaving || manualItemDrag) return;
-  if (event.button !== undefined && event.button > 0) return;
-  const rows = manualRowsFor(row);
-  if (rows.length < 2) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const rect = row.getBoundingClientRect();
-  const ghost = row.cloneNode(true);
-  ghost.classList.add('item-drag-ghost');
-  ghost.classList.remove('entering', 'done');
-  ghost.style.width = `${rect.width}px`;
-  ghost.style.height = `${rect.height}px`;
-  ghost.style.left = `${rect.left}px`;
-  ghost.style.top = `${rect.top}px`;
-  document.body.append(ghost);
-  row.classList.add('item-dragging');
-  document.body.classList.add('item-drag-active');
-  const drag = {
-    row,
-    kind,
-    grip,
-    ghost,
-    pointerId: event.pointerId,
-    startY: event.clientY,
-    startTop: rect.top,
-    height: rect.height,
-    targetIndex: rows.indexOf(row),
-    onMove: null,
-    onUp: null,
-    onCancel: null,
-  };
-  manualItemDrag = drag;
-  try { grip.setPointerCapture(event.pointerId); } catch { /* ignore */ }
-
-  const updateDrag = (clientY) => {
-    if (!manualItemDrag) return;
-    const dy = clientY - drag.startY;
-    drag.ghost.style.top = `${drag.startTop + dy}px`;
-    const center = drag.startTop + drag.height / 2 + dy;
-    const siblings = manualRowsFor(row).filter((node) => node !== row);
-    let index = siblings.length;
-    for (let i = 0; i < siblings.length; i += 1) {
-      const box = siblings[i].getBoundingClientRect();
-      if (center < box.top + box.height / 2) { index = i; break; }
-    }
-    drag.targetIndex = index;
-    manualRowsFor(row).forEach((node) => node.classList.remove('drop-before', 'drop-after'));
-    if (index < siblings.length) siblings[index].classList.add('drop-before');
-    else if (siblings.length) siblings[siblings.length - 1].classList.add('drop-after');
-  };
-
-  drag.onMove = (moveEvent) => {
-    if (!manualItemDrag || moveEvent.pointerId !== drag.pointerId) return;
-    moveEvent.preventDefault();
-    updateDrag(moveEvent.clientY);
-  };
-
-  const finishDrag = (endEvent) => {
-    if (!manualItemDrag) return;
-    if (endEvent && endEvent.type.startsWith('pointer') && endEvent.pointerId !== drag.pointerId) return;
-    const siblings = manualRowsFor(row).filter((node) => node !== row);
-    const index = Math.max(0, Math.min(drag.targetIndex, siblings.length));
-    const originalIndex = manualRowsFor(row).indexOf(row);
-    cleanupManualItemDrag();
-    if (index === originalIndex) return;
-    animateManualRows(row, () => {
-      if (index >= siblings.length) row.parentElement.append(row);
-      else siblings[index].before(row);
-    });
-    persistManualRowOrder(kind, row);
-  };
-
-  drag.onUp = finishDrag;
-  drag.onCancel = finishDrag;
-  drag.onTouchMove = (touchEvent) => {
-    if (!manualItemDrag) return;
-    touchEvent.preventDefault();
-    const touch = touchEvent.touches[0];
-    if (touch) updateDrag(touch.clientY);
-  };
-  drag.onTouchEnd = () => finishDrag();
-  drag.onTouchCancel = () => finishDrag();
-  window.addEventListener('pointermove', drag.onMove, { passive: false });
-  window.addEventListener('pointerup', drag.onUp);
-  window.addEventListener('pointercancel', drag.onCancel);
-  window.addEventListener('touchmove', drag.onTouchMove, { passive: false });
-  window.addEventListener('touchend', drag.onTouchEnd);
-  window.addEventListener('touchcancel', drag.onTouchCancel);
-}
-
-async function persistManualRowOrder(kind, row) {
-  if (manualOrderSaving) return;
-  const list = manualListForView(state.view);
-  if (!list || !state.storeEpoch) return;
-  const ids = manualRowIds(row, kind);
-  if (!ids.length) return;
-  manualOrderSaving = true;
-  try {
-    await api(`/api/lists/${list.id}/manual-order`, {
-      method: 'PUT',
-      body: {
-        enabled: true,
-        ids,
-        base_revision: Number(list.manual_order_revision) || 0,
-        base_epoch: state.storeEpoch,
-      },
-    });
-    await loadState();
-    requestRowAnimation();
-    render();
-  } catch (err) {
-    toast(err.message || 'Could not save item order');
-    await loadState();
-    render();
-  } finally {
-    manualOrderSaving = false;
-  }
-}
-
-
-function animateManualRows(row, mutate) {
-  if (!row || !row.parentElement) return;
-  const rows = manualRowsFor(row);
-  const before = new Map(rows.map((node) => [node, node.getBoundingClientRect()]));
-  mutate();
-  if (MOTION_REDUCED.matches) return;
-  for (const [node, from] of before) {
-    const to = node.getBoundingClientRect();
-    const dy = from.top - to.top;
-    if (Math.abs(dy) < 1) continue;
-    node.animate(
-      [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
-      { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-    );
-  }
-}
-
-function moveManualRowToEdge(row, kind, edge) {
-  if (manualOrderSaving) return;
-  const rows = manualRowsFor(row);
-  if (rows.length < 2) return;
-  let changed = false;
-  animateManualRows(row, () => {
-    if (edge === 'top' && rows[0] !== row) {
-      row.parentElement.insertBefore(row, rows[0]);
-      changed = true;
-    } else if (edge === 'bottom' && rows[rows.length - 1] !== row) {
-      row.parentElement.append(row);
-      changed = true;
-    }
-  });
-  if (changed) persistManualRowOrder(kind, row);
-}
-
-function attachManualOrderControls(row, kind, id, label) {
-  if (!manualModeForView(state.view)) return;
-  const content = row.querySelector('.row-main') || row.querySelector('.swipe-content');
-  if (!content) return;
-  const grip = el('button', {
-    type: 'button',
-    class: 'manual-order-grip',
-    title: 'Drag to reorder',
-    'aria-label': `Reorder ${label}: drag to move`,
-    html: ICON('grip', 'ic'),
-  });
-  const top = el('button', {
-    type: 'button',
-    class: 'manual-order-move',
-    'data-dir': 'top',
-    'aria-label': `Move ${label} to the top`,
-    html: ICON('chevrons', 'ic'),
-  });
-  const bottom = el('button', {
-    type: 'button',
-    class: 'manual-order-move',
-    'data-dir': 'bottom',
-    'aria-label': `Move ${label} to the bottom`,
-    html: ICON('chevrons', 'ic'),
-  });
-  const controls = el('div', { class: 'manual-order-controls' }, [grip, top, bottom]);
-  content.prepend(controls);
-  grip.addEventListener('pointerdown', (event) => startManualItemDrag(event, row, kind, grip));
-  grip.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); });
-  top.addEventListener('click', (event) => { event.stopPropagation(); moveManualRowToEdge(row, kind, 'top'); });
-  bottom.addEventListener('click', (event) => { event.stopPropagation(); moveManualRowToEdge(row, kind, 'bottom'); });
-  requestAnimationFrame(() => updateManualMoveButtons(row));
 }
 
 function swipeRow({ class: extraClass, color, data, content, icon, actions, onClick }) {
@@ -8423,7 +8048,6 @@ function reminderRow(reminder, options = {}) {
   }, [content]);
   if (!dayPreview) {
     row.append(el('span', { class: 'selection-check', 'aria-hidden': 'true', html: ICON('check', 'ic') }));
-    attachManualOrderControls(row, 'reminder', reminder.id, reminder.title);
   }
   return row;
 }

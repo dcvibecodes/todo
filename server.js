@@ -2170,7 +2170,6 @@ async function main() {
       return false;
     }
     if (method === 'PUT') {
-      if (/^\/lists\/\d+\/manual-order$/.test(route)) return true;
       if (route === '/lists/order') return tokenHas(token, 'folders');
       return false;
     }
@@ -3910,128 +3909,6 @@ async function main() {
     res.json({ reminder });
   });
 
-  function manualTable(tenant) {
-    return tenant === 'reminders'
-      ? { table: 'reminders', folder: 'list_id', active: 'deleted_at IS NULL AND completed = 0' }
-      : tenant === 'notes'
-        ? { table: 'notes', folder: 'folder_id', active: 'deleted_at IS NULL' }
-        : { table: 'attachments', folder: 'folder_id', active: "deleted_at IS NULL AND owner_type = 'doc'" };
-  }
-
-  async function manualTopPosition(tenant, folderId) {
-    const list = await db.get('SELECT manual_order FROM lists WHERE id = ? AND tenant = ?', [folderId, tenant]);
-    if (!list || !list.manual_order) return null;
-    const cfg = manualTable(tenant);
-    const row = await db.get(
-      `SELECT MIN(manual_position) AS min FROM ${cfg.table} WHERE ${cfg.folder} = ? AND ${cfg.active}`,
-      [folderId]
-    );
-    return row && row.min !== null && row.min !== undefined ? row.min - 1 : 0;
-  }
-
-  async function manualPositionForMove(tenant, targetFolderId, currentFolderId) {
-    if (targetFolderId === currentFolderId) return undefined;
-    const list = await db.get('SELECT manual_order FROM lists WHERE id = ? AND tenant = ?', [targetFolderId, tenant]);
-    return list && list.manual_order ? manualTopPosition(tenant, targetFolderId) : null;
-  }
-
-  async function manualItemIds(list) {
-    const cfg = manualTable(list.tenant);
-    return (await db.all(
-      `SELECT id FROM ${cfg.table} WHERE ${cfg.folder} = ? AND ${cfg.active} ORDER BY id`,
-      [list.id]
-    )).map((row) => row.id);
-  }
-
-  async function tokenCanOrderList(token, tenant) {
-    if (!token) return true;
-    if (tenant === 'reminders') return tokenReminderWrite(token);
-    if (tenant === 'notes') return tokenHas(token, 'notes:write') || token.profile === 'write';
-    return tokenHas(token, 'docs:write') || token.profile === 'write';
-  }
-
-  app.put('/api/lists/:id/manual-order', async (req, res) => {
-    const id = parseId(req.params.id);
-    if (!id) return res.status(400).json({ error: 'Invalid folder' });
-    const list = await db.get(
-      'SELECT id, tenant, manual_order, manual_order_revision FROM lists WHERE id = ?', [id]
-    );
-    if (!list) return res.status(404).json({ error: 'Folder not found' });
-    if (!(await tokenCanOrderList(req.token, list.tenant))) return denyToken(res);
-    const allowedFields = ['enabled', 'ids', 'base_revision', 'base_epoch', 'idempotency_key'];
-    for (const key of Object.keys(req.body || {})) {
-      if (!allowedFields.includes(key)) return res.status(400).json({ error: `Unknown field: ${key}` });
-    }
-    if (typeof req.body.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be boolean' });
-    if (!Number.isInteger(req.body.base_revision) || req.body.base_revision < 0
-      || typeof req.body.base_epoch !== 'string' || !req.body.base_epoch) {
-      return res.status(400).json({ error: 'base_revision and base_epoch are required' });
-    }
-
-    const applyOrder = async () => {
-      const current = await db.get(
-        'SELECT id, tenant, manual_order, manual_order_revision FROM lists WHERE id = ?', [id]
-      );
-      if (!current) return { status: 404, body: { error: 'Folder not found' } };
-      if ((await getStoreEpoch()) !== req.body.base_epoch) {
-        return { status: 409, body: { error: 'Store was restored since your read' } };
-      }
-      const items = await manualItemIds(current);
-      const requested = req.body.enabled
-        ? (Array.isArray(req.body.ids) ? req.body.ids : [])
-        : [];
-      if (req.body.enabled) {
-        if (requested.some((value) => !Number.isInteger(value) || value <= 0)
-          || new Set(requested).size !== requested.length
-          || requested.length !== items.length
-          || items.some((itemId) => !requested.includes(itemId))) {
-          return { status: 409, body: { error: 'Item order is out of date', item_ids: items } };
-        }
-      }
-      const claimed = await db.run(
-        `UPDATE lists SET manual_order = ?, manual_order_revision = manual_order_revision + 1
-         WHERE id = ? AND manual_order_revision = ?`,
-        [req.body.enabled ? 1 : 0, id, req.body.base_revision]
-      );
-      if (!claimed.changes) {
-        return { status: 409, body: { error: 'Order changed since your read' } };
-      }
-      if (req.body.enabled && requested.length) {
-        const cfg = manualTable(current.tenant);
-        const cases = requested.map((itemId, index) => `WHEN ${itemId} THEN ${index}`).join(' ');
-        await db.run(
-          `UPDATE ${cfg.table} SET manual_position = CASE id ${cases} END WHERE id IN (${requested.join(', ')})`
-        );
-      }
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          manual_order: req.body.enabled,
-          revision: req.body.base_revision + 1,
-          item_ids: req.body.enabled ? requested : items,
-        },
-      };
-    };
-
-    if (!req.token) {
-      try {
-        const result = await db.transaction(applyOrder);
-        return res.status(result.status).json(result.body);
-      } catch (err) {
-        return res.status(500).json({ error: 'Could not save manual order' });
-      }
-    }
-    const key = idempotencyKeyFrom(req);
-    if (!key) return res.status(400).json({ error: 'Idempotency-Key header is required for API writes' });
-    return runTokenWrite(req, res, {
-      route: `PUT /api/lists/${id}/manual-order`,
-      key,
-      fingerprint: payloadFingerprint(req.body),
-      execute: applyOrder,
-    });
-  });
-
   app.post('/api/lists', async (req, res) => {
     const name = text(req.body.name, 120);
     if (!name) return res.status(400).json({ error: 'Folder name is required' });
@@ -4295,10 +4172,9 @@ async function main() {
           const folder = folderId ? await folderRow(folderId, 'notes') : null;
           if (!folder) return { status: 400, body: { error: 'Choose a Notes folder' } };
           const now = new Date().toISOString();
-          const manualPosition = await manualTopPosition('notes', folder.id);
           const result = await db.run(
             'INSERT INTO notes (folder_id, title, body, body_format, highlight, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [folder.id, title, body, bodyFormat, highlight, manualPosition, now, now]
+            [folder.id, title, body, bodyFormat, highlight, null, now, now]
           );
           const note = await loadNoteRow(result.lastID);
           if (note) await attachInlineLinks([note], req.token, 'body');
@@ -4327,10 +4203,9 @@ async function main() {
     const folder = folderId ? await folderRow(folderId, 'notes') : null;
     if (!folder) return res.status(400).json({ error: 'Choose a Notes folder' });
     const now = new Date().toISOString();
-    const manualPosition = await manualTopPosition('notes', folder.id);
     const result = await db.run(
       'INSERT INTO notes (folder_id, title, body, body_format, highlight, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [folder.id, title, body, bodyFormat, highlight, manualPosition, now, now]
+      [folder.id, title, body, bodyFormat, highlight, null, now, now]
     );
     res.status(201).json({ id: result.lastID });
   });
@@ -4381,11 +4256,6 @@ async function main() {
             if (!folder) return { status: 400, body: { error: 'Choose a Notes folder' } };
             fields.push('folder_id = ?');
             params.push(folder.id);
-            const manualPosition = await manualPositionForMove('notes', folder.id, current.folder_id);
-            if (manualPosition !== undefined) {
-              fields.push('manual_position = ?');
-              params.push(manualPosition);
-            }
             await db.run(
               "UPDATE attachments SET folder_id = ? WHERE owner_type = 'note' AND owner_id = ?",
               [folder.id, id]
@@ -4446,11 +4316,6 @@ async function main() {
       if (!folder) return res.status(400).json({ error: 'Choose a Notes folder' });
       fields.push('folder_id = ?');
       params.push(folder.id);
-      const manualPosition = await manualPositionForMove('notes', folder.id, note.folder_id);
-      if (manualPosition !== undefined) {
-        fields.push('manual_position = ?');
-        params.push(manualPosition);
-      }
       await db.run(
         "UPDATE attachments SET folder_id = ? WHERE owner_type = 'note' AND owner_id = ?",
         [folder.id, id]
@@ -4531,15 +4396,12 @@ async function main() {
         const optimized = await optimizeUploadedFile(file, name, optimizeUploads);
         if (optimized.name) name = optimized.name;
         if (optimized.mime) mime = optimized.mime;
-        const manualPosition = tenant === 'docs' && ownerType === 'doc'
-          ? await manualTopPosition('docs', folderId)
-          : null;
         const result = await db.run(
           `INSERT INTO attachments (tenant, owner_type, owner_id, folder_id, name, stored_name, mime, size, stored_size, original_size, compression, optimization, manual_position, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [tenant, ownerType, ownerId, folderId, name, file.filename,
             mime, optimized.size, optimized.storedSize, optimized.originalSize,
-            optimized.compression, optimized.optimization, manualPosition, new Date().toISOString()]
+            optimized.compression, optimized.optimization, null, new Date().toISOString()]
         );
         rows.push({
           id: result.lastID, name, mime, size: optimized.size, stored_size: optimized.storedSize,
@@ -5049,12 +4911,10 @@ async function main() {
     }
 
     let nextFolder = file.folder_id;
-    let nextManualPosition;
     if (hasFolder) {
       const folder = await folderRow(parseId(req.body.folder_id), 'docs');
       if (!folder) return res.status(400).json({ error: 'Choose a Docs folder' });
       nextFolder = folder.id;
-      nextManualPosition = await manualPositionForMove('docs', folder.id, file.folder_id);
     }
 
     if (req.token) {
@@ -5088,10 +4948,6 @@ async function main() {
           if (hasFolder) {
             fields.push('folder_id = ?');
             params.push(nextFolder);
-            if (nextManualPosition !== undefined) {
-              fields.push('manual_position = ?');
-              params.push(nextManualPosition);
-            }
           }
           if (hasName) {
             fields.push('name = ?');
@@ -5123,10 +4979,6 @@ async function main() {
     if (hasFolder) {
       fields.push('folder_id = ?');
       params.push(nextFolder);
-      if (nextManualPosition !== undefined) {
-        fields.push('manual_position = ?');
-        params.push(nextManualPosition);
-      }
     }
     if (hasName) {
       fields.push('name = ?');
@@ -5533,7 +5385,6 @@ async function main() {
       'SELECT COALESCE(MAX(sort_order), -1) AS s FROM reminders WHERE list_id = ?',
       [prep.listId]
     );
-    const manualPosition = await manualTopPosition('reminders', prep.listId);
     const result = await db.run(`
       INSERT INTO reminders
         (list_id, title, notes, notes_html, due_at, has_time, completed, completed_at, urgent,
@@ -5545,7 +5396,7 @@ async function main() {
       prep.completed, prep.completed ? now : null,
       prep.urgent, recurrence.encodeRepeatRule(prep.rule), prep.timeModel, prep.timeZone,
       prep.highlight, notifiedAt,
-      max.s + 1, manualPosition, now, now]);
+      max.s + 1, null, now, now]);
     return result.lastID;
   }
 
@@ -5825,13 +5676,8 @@ async function main() {
         if (body.list_id !== undefined) {
           const list = await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [body.list_id]);
           if (!list) return { status: 400, body: { error: 'Choose a valid list' } };
-          const manualPosition = await manualPositionForMove('reminders', body.list_id, current.list_id);
           fields.push('list_id = ?');
           params.push(body.list_id);
-          if (manualPosition !== undefined) {
-            fields.push('manual_position = ?');
-            params.push(manualPosition);
-          }
         }
         if (body.due_at !== undefined) {
           const dueAt = normalizeDate(body.due_at);
@@ -6064,13 +5910,8 @@ async function main() {
       const listId = parseId(req.body.list_id);
       const list = listId ? await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [listId]) : null;
       if (!list) return res.status(400).json({ error: 'Choose a valid list' });
-      const manualPosition = await manualPositionForMove('reminders', listId, current.list_id);
       fields.push('list_id = ?');
       params.push(listId);
-      if (manualPosition !== undefined) {
-        fields.push('manual_position = ?');
-        params.push(manualPosition);
-      }
     }
 
     if (req.body.due_at !== undefined) {
@@ -6323,13 +6164,8 @@ async function main() {
       if (data.list_id !== undefined) {
         const list = await db.get("SELECT id FROM lists WHERE id = ? AND tenant = 'reminders'", [data.list_id]);
         if (!list) throw batchError(400, 'Choose a valid list');
-        const manualPosition = await manualPositionForMove('reminders', data.list_id, current.list_id);
         fields.push('list_id = ?');
         params.push(data.list_id);
-        if (manualPosition !== undefined) {
-          fields.push('manual_position = ?');
-          params.push(manualPosition);
-        }
         attachmentFolderId = data.list_id;
       }
       if (data.due_at !== undefined) {
@@ -6445,13 +6281,8 @@ async function main() {
       if (data.folder_id !== undefined) {
         const folder = await folderRow(data.folder_id, 'notes');
         if (!folder) throw batchError(400, 'Choose a Notes folder');
-        const manualPosition = await manualPositionForMove('notes', folder.id, current.folder_id);
         fields.push('folder_id = ?');
         params.push(folder.id);
-        if (manualPosition !== undefined) {
-          fields.push('manual_position = ?');
-          params.push(manualPosition);
-        }
         attachmentFolderId = folder.id;
       }
       if (!fields.length) throw batchError(400, 'Nothing to update');
@@ -6480,7 +6311,6 @@ async function main() {
       let nextMime = null;
       let nextDescription = current.description || '';
       let nextFolder = current.folder_id;
-      let nextManualPosition;
       const fields = [];
       const params = [];
 
@@ -6519,13 +6349,8 @@ async function main() {
         const folder = await folderRow(parseId(data.folder_id), 'docs');
         if (!folder) throw batchError(400, 'Choose a Docs folder');
         nextFolder = folder.id;
-        nextManualPosition = await manualPositionForMove('docs', folder.id, current.folder_id);
         fields.push('folder_id = ?');
         params.push(folder.id);
-        if (nextManualPosition !== undefined) {
-          fields.push('manual_position = ?');
-          params.push(nextManualPosition);
-        }
       }
       return { index, type, action, id, fields, params };
     }
@@ -6552,10 +6377,9 @@ async function main() {
       return item.id;
     }
     if (item.type === 'note' && item.action === 'create') {
-      const manualPosition = await manualTopPosition('notes', item.folderId);
       const result = await db.run(
         'INSERT INTO notes (folder_id, title, body, body_format, manual_position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [item.folderId, item.title, item.body, item.bodyFormat, manualPosition, now, now],
+        [item.folderId, item.title, item.body, item.bodyFormat, null, now, now],
       );
       return result.lastID;
     }

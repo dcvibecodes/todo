@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.27.3
+
+- **Manual item sorting removed** - Removed the per-folder Manual/Automatic sort mode, the drag handle and top/bottom chevrons on Reminders, Notes and Docs cards, and the `PUT /api/lists/:id/manual-order` endpoint. Every folder now uses automatic sorting with the existing Sort by (Due date, Date added, Name, Date completed) and Order choices; saved per-view sorting and Settings defaults are unchanged.
+- **Cleaner cards** - Cards no longer reserve a left rail for reorder controls; folder drag-reordering in the sidebar and all list reorder controls are unchanged.
+- **Tests** - Added `test/manual-sort-removal.test.js` (client, styles, markup and server checks) and bumped to 5.27.3.
+
 ## What's New in v5.27.2
 
 - **Smooth search slide** - Opening either search overlay now slides its content with a compositor-friendly transform inside an overflow-hidden track instead of the old clip-path wipe, matching Relay's 0.22s/0.16s motion; reduced motion disables the transition. Both Home/sidebar and detail/main headers use the same `.search-bar-inner` wrapper.
@@ -1956,7 +1962,6 @@ Authenticated routes require the `todo.sid` session cookie. State-changing reque
 - `POST /api/settings/sort` (synced per-view sorting; one intent per call - single view, apply-all, or first-device seed - merged server-side)
 - `POST` / `PATCH` / `DELETE /api/lists[/:id]`
 - `PUT /api/lists/order`
-- `PUT /api/lists/:id/manual-order` (`{ enabled, ids, base_revision, base_epoch }`)
 - `POST /api/reminders`, `PATCH` / `DELETE /api/reminders/:id`
 - `POST /api/reminders/:id/skip|unskip|snooze|reschedule`, `GET /api/reminders/:id/occurrences`
 - `POST /api/parse` (natural-language title parsing)

@@ -1712,7 +1712,6 @@ body.flipping .reminder-group { overflow: visible; }
 .sort-menu-label { flex: 1; min-width: 0; }
 .sort-menu-tail { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--text-3); }
 .sort-menu-tick .ic { width: 14px; height: 14px; color: var(--text) !important; }
-.sort-menu-chevron .ic { width: 13px; height: 13px; transition: transform 0.15s; }
 .sort-menu-section {
   padding: 8px 12px 4px;
   color: var(--text-3);
@@ -1721,7 +1720,6 @@ body.flipping .reminder-group { overflow: visible; }
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.sort-menu-item.sort-subitem { padding-left: 26px; }
 
 .swipe-content.card-with-actions {
   --action-row-pad: 6px;
@@ -6201,100 +6199,6 @@ body.selection-mode .fab { display: none; }
   line-height: 1.35;
 }
 #doc-description-count + .inline-link-hint { margin-top: -2px; }
-
-/* Manual item ordering */
-.manual-order-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  flex: none;
-  width: 26px;
-  align-self: flex-start;
-  margin: -4px 0;
-}
-.manual-order-move {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-3);
-}
-.manual-order-move .ic { width: 13px; height: 13px; }
-.manual-order-move[data-dir="up"] .ic { transform: rotate(-90deg); }
-.manual-order-move[data-dir="down"] .ic { transform: rotate(90deg); }
-.manual-order-move[data-dir="top"] .ic { transform: rotate(180deg); }
-.manual-order-move:disabled { opacity: 0.25; }
-.manual-order-move:hover:not(:disabled) { background: var(--fill); color: var(--text); }
-body.selection-mode .manual-order-controls { display: none; }
-@media (pointer: coarse) {
-  .manual-order-controls { width: 38px; }
-  .manual-order-move { width: 38px; height: 38px; }
-  .manual-order-move .ic { width: 15px; height: 15px; }
-  .manual-order-grip { width: 38px; height: 38px; }
-}
-/* Pill/circular hover surfaces for compact actions, matching the row icons. */
-.primary-btn,
-.secondary-btn,
-.text-btn,
-.danger-btn,
-.small-btn,
-.sort-select-btn,
-.note-format-btn,
-.e-more-toggle,
-.new-list-btn,
-.list-grip,
-.manual-order-move,
-.inline-link-back,
-.inline-link-close {
-  border-radius: 999px;
-}
-
-.manual-order-grip {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-3);
-  cursor: grab;
-  touch-action: none;
-}
-.manual-order-grip:hover { background: var(--fill); color: var(--text); }
-.manual-order-grip:active { cursor: grabbing; }
-.manual-order-grip .ic { width: 14px; height: 14px; }
-.manual-order-controls { width: 32px; }
-/* In Title Only, keep the drag grip but drop the stacked edge controls so they
-   do not make a title-height card taller. Comfortable and Compact are unchanged. */
-#content[data-card-layout="title-only"] .manual-order-move { display: none; }
-.reminder.item-dragging { opacity: 0.3; }
-.reminder.drop-before .swipe-content { box-shadow: inset 0 3px 0 var(--text-2); }
-.reminder.drop-after .swipe-content { box-shadow: inset 0 -3px 0 var(--text-2); }
-.item-drag-ghost {
-  position: fixed;
-  z-index: 100;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.22);
-  opacity: 0.97;
-  pointer-events: none;
-  will-change: top;
-}
-body.item-drag-active { user-select: none; cursor: grabbing; }
-@media (pointer: coarse) {
-  .manual-order-grip { width: 30px; height: 30px; }
-  .manual-order-controls { width: 30px; }
-}
 
 /* ---------- app update prompt ---------- */
 .app-update-overlay {
