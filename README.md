@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.27.2
+
+- **Smooth search slide** - Opening either search overlay now slides its content with a compositor-friendly transform inside an overflow-hidden track instead of the old clip-path wipe, matching Relay's 0.22s/0.16s motion; reduced motion disables the transition. Both Home/sidebar and detail/main headers use the same `.search-bar-inner` wrapper.
+- **Tests** - Static contract test covers both overlays, the inner track, touch grid width, reduced-motion fallback and removal of the search-overlay clip-path.
+
 ## What's New in v5.27.1
 
 - **Update prompt dismisses reliably offline** - Later/Dismiss now cancels any in-flight reload attempt and its 5s watchdog, stores the dismissed version in sessionStorage, hides the dialog and keeps the floating **Update ready — Reload** pill; same-version focus/visibility/online checks never resurrect the dialog. Offline **Reload now** shows an inline offline note instead of spinning/navigating; the watchdog restores buttons/retry hint only while the dialog is still open and never reopens a dismissed modal. Content-hashed `app.js`/service-worker cache rolls automatically; version 5.27.1.
