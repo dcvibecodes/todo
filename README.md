@@ -2,6 +2,11 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.27.4
+
+- **Interface copy pass using the ui-copy skill** - Tightened Settings hints (density, expanded text size, folder progress, sorting, uploads, API tokens, backups, storage, time model), Formatting Guide intro/footer, Docs empty-state note, file-metadata explanations, empty states, editor floating-zone hint, settings toasts and username-gate wording. Copy only; no feature or layout changes.
+- **Tests** - `npm test` passes (144 pass, 2 skipped).
+
 ## What's New in v5.27.3
 
 - **Manual item sorting removed** - Removed the per-folder Manual/Automatic sort mode, the drag handle and top/bottom chevrons on Reminders, Notes and Docs cards, and the `PUT /api/lists/:id/manual-order` endpoint. Every folder now uses automatic sorting with the existing Sort by (Due date, Date added, Name, Date completed) and Order choices; saved per-view sorting and Settings defaults are unchanged.

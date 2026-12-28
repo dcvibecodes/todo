@@ -489,7 +489,7 @@
           </div>
           <div id="e-notes" class="e-notes inline-text-field rich-note" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes and URL" data-placeholder="Notes &amp; URL"></div>
           <div id="e-notes-links" class="ed-note-links" aria-label="Links in notes" hidden></div>
-          <p class="note-editor-hint">Enter = new paragraph &middot; Shift+Enter or &#8629; button = line break &middot; Tab = indent list item &middot; Type / to link an item</p>
+          <p class="note-editor-hint">Type / to link an item.</p>
         </div>
 
         <div class="ed-section">
@@ -500,7 +500,7 @@
             <svg class="ic"><use href="#i-files"/></svg>
             <span>Add files</span>
           </label>
-          <p class="notify-hint">Drop files here or use Add files. Any file type, up to 25 MB each. Images and PDFs may be stored optimized to save space. HEIC/HEIF photos are converted to JPG.</p>
+          <p class="notify-hint">Any file type, up to 25 MB each.</p>
         </div>
 
         <div class="ed-section">
@@ -702,7 +702,7 @@
           <button type="button" id="note-link-cancel" class="mini-btn">Cancel</button>
         </div>
           <div id="n-body" class="e-notes note-body note-rich" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your note"></div>
-          <p class="note-editor-hint">Enter = new paragraph &middot; Shift+Enter or &#8629; button = line break &middot; Tab = indent list item &middot; Type / to link an item</p>
+          <p class="note-editor-hint">Type / to link an item.</p>
         </div>
         <div class="note-more-toggle-wrap">
           <button type="button" id="n-more-toggle" class="e-more-toggle" aria-expanded="false" aria-controls="n-more">
@@ -733,7 +733,7 @@
                 <svg class="ic"><use href="#i-files"/></svg>
                 <span>Add files</span>
               </label>
-              <p class="notify-hint">Drop files here or use Add files. Any file type, up to 25 MB each. Images and PDFs may be stored optimized to save space. HEIC/HEIF photos are converted to JPG.</p>
+              <p class="notify-hint">Any file type, up to 25 MB each.</p>
             </div>
           </div>
         </div>
@@ -814,7 +814,7 @@
         <button type="button" id="trash-empty" class="text-btn strong danger-text" disabled>Empty</button>
       </header>
       <div class="sheet-body">
-        <p class="notify-hint" id="trash-hint">Deleted items stay here for 30 days. Restore them or delete them permanently.</p>
+        <p class="notify-hint" id="trash-hint">Deleted items stay here for 30 days.</p>
         <div id="trash-list"></div>
       </div>
     </div>
@@ -841,7 +841,7 @@
         <button type="button" class="text-btn strong" data-close>Done</button>
       </header>
       <div class="sheet-body format-guide-body">
-        <p class="format-guide-intro">Notes and reminder notes use the same live formatting toolbar. Formatting applies to selected text, or starts where the cursor is. Everything saves with the note or reminder.</p>
+        <p class="format-guide-intro">Applies to selected text, or starts at the cursor.</p>
 
         <section class="format-guide-section">
           <h3>Text styles</h3>
@@ -883,7 +883,7 @@
 
         <section class="format-guide-section">
           <h3>Reminder notes</h3>
-          <p>Reminder notes have the same formatting toolbar and table tools as Notes. Plain reminder notes keep working as before, and formatted notes still copy as usable text.</p>
+          <p>Same toolbar and table tools as Notes.</p>
         </section>
       </div>
     </div>
@@ -898,7 +898,7 @@
         <button type="button" class="text-btn strong danger-text" id="discard-confirm">Discard</button>
       </header>
       <div class="sheet-body">
-        <p class="notify-hint" id="discard-text">You have unsaved changes. If you leave now, your changes will be lost.</p>
+        <p class="notify-hint" id="discard-text">Your changes will be lost.</p>
       </div>
     </div>
   </div>
@@ -1005,14 +1005,14 @@
           <button type="button" id="export-notes-csv" class="secondary-btn">Notes CSV</button>
           <button type="button" id="export-docs-csv" class="secondary-btn">Docs CSV</button>
           <button type="button" id="export-all-csv" class="secondary-btn">All tenants CSV</button>
-          <p class="notify-hint">One row per item with its folder, full untruncated text, dates and stored fields. UTF-8 CSV, ready for a spreadsheet. <strong>No attachments, photos or file bytes</strong> are included. The all-tenants file uses one combined set of columns with a <code>tenant</code> column.</p>
+          <p class="notify-hint">One row per item. <strong>No attachments, photos or file bytes</strong> are included.</p>
         </div>
         <div class="settings-group exports-group">
           <h3>Backup</h3>
           <button type="button" id="export-json-backup" class="secondary-btn">JSON backup</button>
-          <p class="notify-hint">Folders, reminder history, note text, doc and attachment metadata, and the scratch pad. Secrets and uploaded file bytes are excluded.</p>
+          <p class="notify-hint">Includes folders, notes, reminder history and file metadata. No uploaded files.</p>
           <button type="button" id="export-complete-zip" class="secondary-btn">Complete Download (ZIP)</button>
-          <p class="notify-hint">A ZIP with the full JSON data <strong>plus every uploaded file, photo and attachment</strong> under <code>uploads/</code>. Use this when you need a complete copy, not just metadata.</p>
+          <p class="notify-hint">Full JSON <strong>plus every uploaded file, photo and attachment</strong>.</p>
         </div>
       </div>
     </div>
@@ -1043,7 +1043,7 @@
               <option value="title-only">Title Only</option>
             </select>
           </label>
-          <p class="notify-hint">Comfortable keeps full cards, Compact tightens spacing and clamps previews, and Title Only shows just the title until you open a card. Applies to cards in every view on this device; search results, the sidebar and Day Peek stay Comfortable. On desktop, C cycles all three modes.</p>
+          <p class="notify-hint">Applies to cards on this device. On desktop, press C to cycle.</p>
           <label class="settings-row" for="set-card-body-size">
             <span>Expanded card text size</span>
             <span class="settings-range-wrap">
@@ -1056,7 +1056,7 @@
             <span id="set-card-body-size-value">11.58 pt</span>
             <span>Larger</span>
           </div>
-          <p class="notify-hint">Applies to expanded card text and titles in every density (Comfortable, Compact and Title Only) on this device. Collapsed cards use fixed sizes; folder/smart-view names stay at 16 px. The tenant tabs stay fixed. The centre mark is the midpoint of the larger range; the maximum is 2 px above the expanded text size. Changes apply to expanded cards — Save to keep, Cancel to undo.</p>
+          <p class="notify-hint">Applies to expanded cards on this device.</p>
         </div>
         <div class="settings-group">
           <h3>Reminders</h3>
@@ -1076,7 +1076,7 @@
               <option value="30d">Last 30 days</option>
             </select>
           </label>
-          <p class="notify-hint">Bar and ring compare each Reminders folder's open items with its completed ones — all time, or the last 30 days. Previews instantly — Save to sync these choices to your other devices, Cancel to undo.</p>
+          <p class="notify-hint">Previews instantly; Save syncs to your other devices.</p>
           <h4 class="settings-subhead">New reminders</h4>
           <label class="settings-row" for="set-default-model">
             <span>Default time model</span>
@@ -1095,8 +1095,8 @@
             <span>Date-only time</span>
             <input id="set-default-time" type="time">
           </label>
-          <p class="settings-note"><strong>Applies to new reminders only.</strong> Existing reminders keep their current time model and zone. Floating items follow the last confirmed device zone.</p>
-          <p class="notify-hint">Floating follows the last confirmed device zone; Anchored pins a named zone.</p>
+          <p class="settings-note"><strong>Applies to new reminders only.</strong> Existing reminders keep their current model and zone.</p>
+          <p class="notify-hint">Floating follows your device zone; Anchored pins a named zone.</p>
           <h4 class="settings-subhead">Notifications</h4>
           <label class="settings-row" for="set-repush">
             <span>Re-push missed items</span>
@@ -1118,7 +1118,7 @@
             <span>Quiet hours end</span>
             <input id="set-quiet-end" type="time">
           </label>
-          <p class="notify-hint">Re-push is off by default. First notifications always fire, even in quiet hours; only repeats stay silent.</p>
+          <p class="notify-hint">Quiet hours apply to re-pushes only.</p>
           <h4 class="settings-subhead">Time zone</h4>
           <p class="notify-hint" id="device-zone-label">Time zone: unknown yet.</p>
           <button type="button" id="zone-use-device" class="secondary-btn" hidden>Use this device's time zone</button>
@@ -1140,7 +1140,7 @@
               <option value="desc" selected>Newest on top</option>
             </select>
           </label>
-          <p class="notify-hint">Saving sets the default sorting for Reminders, Notes and Docs. <strong>Date added</strong> and <strong>Name</strong> apply to all three; <strong>Due date</strong> applies to Reminders only, and Notes/Docs fall back to Date added. Today, Scheduled and Completed keep their fixed defaults. Each folder can still choose its own sorting afterwards; sorting syncs across your devices.</p>
+          <p class="notify-hint">Default sort for all folders. Due date applies to Reminders only; each folder can still change its own.</p>
         </div>
         <div class="settings-group">
           <h3>Uploads</h3>
@@ -1148,7 +1148,7 @@
             <span>Optimize new images and PDFs</span>
             <input id="set-optimize-uploads" type="checkbox">
           </label>
-          <p class="notify-hint"><strong>On by default.</strong> Images and PDFs are stored as smaller optimized copies (only the optimized copy is kept), and downloads return those optimized bytes. HEIC/HEIF photos are converted to JPG for compatibility. Turn this off for signed, medical, archival or metadata-sensitive files. Text files are always compressed losslessly and download as the original bytes.</p>
+          <p class="notify-hint">Stores smaller optimized copies; downloads return the optimized file. HEIC/HEIF photos are saved as JPG. Turn off for signed, medical or archival files.</p>
         </div>
         <div class="settings-group">
           <h3>Storage</h3>
@@ -1158,7 +1158,7 @@
           <summary>Largest files</summary>
           <div id="storage-largest" class="storage-largest"></div>
         </details>
-        <p class="notify-hint">Usage counters use stored (compressed) file bytes. Nothing is deleted automatically.</p>
+        <p class="notify-hint">Nothing is deleted automatically.</p>
         </div>
         <div class="settings-group">
           <h3>Backup</h3>
@@ -1166,11 +1166,11 @@
           <button type="button" id="import-btn" class="secondary-btn">Import backup…</button>
           <input id="import-file" type="file" accept="application/json,.json" hidden>
           <p id="import-msg" class="form-msg" hidden></p>
-          <p class="notify-hint">JSON backup includes folders, reminder history, note text and file metadata — <strong>not uploaded file bytes</strong>. Use Exports → Complete Download for a ZIP with every file, or back up <code>data/todo.db</code> and <code>data/uploads</code> together.</p>
+          <p class="notify-hint">No uploaded files. Use Exports → Complete Download for everything.</p>
         </div>
         <div class="settings-group" id="api-tokens-group">
           <h3>API tokens</h3>
-          <p class="notify-hint">Tokens let other agents work with your items without a browser. Read + write covers adding and editing; Delete is a separate permission for each tenant and can be combined with read-only or read + write. Changes to an existing key’s access apply with <strong>Save</strong> at the top. Settings, password and key management stay owner-only.</p>
+          <p class="notify-hint">Lets other agents work with your items without a browser. Access changes apply on Save.</p>
           <h4 class="settings-subhead">Existing tokens</h4>
           <div id="token-loading" class="token-loading" hidden>
             <span class="token-loading-line" aria-hidden="true"></span>
@@ -1259,7 +1259,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   <div id="username-gate" class="gate-overlay" hidden>
     <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
       <h2 id="gate-title">Choose your username</h2>
-      <p>Your existing password keeps working. Pick a username once to finish setting up your account.</p>
+      <p>Your current password keeps working.</p>
       <p id="gate-error" class="form-msg" hidden></p>
       <form id="gate-form" novalidate>
         <input id="gate-username" type="text" placeholder="Username" maxlength="50" autocomplete="username" required>

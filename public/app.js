@@ -4754,7 +4754,7 @@ function renderDocsView(content, view) {
       el('span', { html: ICON('file') }),
       el('h3', { class: 'empty-heading', text: 'No files yet' }),
       el('p', { class: 'docs-format-list', text: docsFormatMessage() }),
-      el('p', { class: 'notify-hint', text: 'New images and PDFs may be stored as smaller optimized copies; downloads return the optimized bytes. Text files are compressed losslessly. HEIC/HEIF photos are converted to JPG. Change this in Settings → Uploads.' }),
+      el('p', { class: 'notify-hint', text: 'Images and PDFs may be stored optimized. Change this in Settings → Uploads.' }),
     ]));
     return;
   }
@@ -5906,12 +5906,12 @@ function docStorageSummary(doc) {
   if (stored && original && stored < original * 0.99) {
     return `Stored at ${formatBytes(stored)} from the uploaded ${formatBytes(original)} file. Download returns the stored optimized copy.`;
   }
-  if (/:skipped-(?:encrypted|signed|protected)$/.test(optimization)) return 'Stored as original — signed and password-protected PDFs are never optimized. Download returns the original.';
-  if (optimization.endsWith(':disabled')) return 'Download returns the original file — optimization is off.';
-  if (optimization.endsWith(':skipped-small')) return 'Original kept — the file was below the optimization threshold. Download returns the original.';
-  if (optimization.endsWith(':kept')) return 'Original kept — no smaller copy was produced. Download returns the original.';
-  if (optimization.endsWith(':unavailable')) return 'Original kept — the optimizer tool is unavailable. Download returns the original.';
-  if (optimization.endsWith(':error') || optimization.endsWith(':skipped-invalid')) return 'Original kept — optimization could not process it. Download returns the original.';
+  if (/:skipped-(?:encrypted|signed|protected)$/.test(optimization)) return 'Original kept · signed PDF';
+  if (optimization.endsWith(':disabled')) return 'Original kept · optimization off';
+  if (optimization.endsWith(':skipped-small')) return 'Original kept · small file';
+  if (optimization.endsWith(':kept')) return 'Original kept · no smaller copy';
+  if (optimization.endsWith(':unavailable')) return 'Original kept · optimizer unavailable';
+  if (optimization.endsWith(':error') || optimization.endsWith(':skipped-invalid')) return 'Original kept · could not process';
   return '';
 }
 
@@ -7070,10 +7070,10 @@ function emptyState(view) {
   // Warmer empty states with a primary action where one makes sense.
   let copy = {
     today: { icon: 'calendar', heading: 'All clear', message: 'Nothing is due today. Enjoy the quiet — or get ahead.' },
-    scheduled: { icon: 'clock', heading: 'Nothing scheduled', message: 'Give an item a date and it will show up here, grouped by when it is due.' },
+    scheduled: { icon: 'clock', heading: 'Nothing scheduled', message: 'Dated items show up here.' },
     all: { icon: 'all', heading: 'A fresh start', message: 'No items yet. Capture the first thing on your mind.' },
-    flagged: { icon: 'flag', heading: 'Nothing flagged', message: 'Mark an item urgent and it will wait for you here.' },
-    inprogress: { icon: 'progress', heading: 'Nothing in progress', message: 'Tap an item\'s circle and choose Mark in progress to keep it here.' },
+    flagged: { icon: 'flag', heading: 'Nothing flagged', message: 'Mark an item urgent to see it here.' },
+    inprogress: { icon: 'progress', heading: 'Nothing in progress', message: 'Mark an item in progress to see it here.' },
     completed: {
       icon: 'done',
       heading: 'No history yet',
@@ -8853,8 +8853,8 @@ function syncModelRows() {
     const synced = (state.settings && state.settings.device_zone) || '';
     hint.hidden = false;
     hint.textContent = synced
-      ? `Follows the last confirmed device zone (${synced}). Travel without opening the app cannot move it.`
-      : 'Follows the last confirmed device zone once a device reports it.';
+      ? `Follows the last device zone (${synced}).`
+      : 'No device zone reported yet.';
   } else if (model === 'anchored') {
     hint.hidden = false;
     hint.textContent = `Always fires at that clock time in ${$('#e-zone').value || 'the chosen zone'}.`;
@@ -11443,7 +11443,7 @@ async function deleteList() {
     $('#l-delete').textContent = 'Confirm';
     $('#l-delete').setAttribute('aria-label', 'Confirm delete folder');
     const warn = $('#l-delete-warn');
-    warn.textContent = 'Only empty folders can be deleted. Move items out, or permanently delete them from Trash, first.';
+    warn.textContent = 'Move items out or delete them from Trash first.';
     warn.hidden = false;
     warn.scrollIntoView({
       block: 'nearest',
@@ -12074,7 +12074,7 @@ function renderDeviceZoneRow() {
   const s = state.settings;
   const serverZone = s.device_zone || '';
   $('#device-zone-label').textContent = serverZone
-    ? `Floating items follow ${serverZone} — the last zone a device confirmed${s.device_zone_updated_at ? ` (${new Date(s.device_zone_updated_at).toLocaleString()})` : ''}.`
+    ? `Floating items follow ${serverZone}.`
     : 'No device has confirmed its time zone yet — open the app once online.';
   const device = deviceZone();
   const useDevice = $('#zone-use-device');
@@ -12291,15 +12291,9 @@ async function saveAppSettings() {
         cacheListProgress();
         renderSidebar();
         if (defaultsChanged && notifyChanged) {
-          message = 'Saved. New item defaults apply to new items only; notification changes apply to all items from now on.';
-        } else if (notifyChanged) {
-          message = 'Saved — applies to how all items notify from now on.';
-        } else if (defaultsChanged) {
-          message = 'Saved. Applies to new items only — existing items were not changed.';
-        } else if (uploadChanged) {
-          message = 'Saved. Upload optimization applies to new uploads only.';
+          message = 'Saved.';
         } else {
-          message = 'Saved — folder progress now follows you on all devices.';
+          message = 'Saved.';
         }
         $('#settings-msg').hidden = true;
       } catch (err) {
