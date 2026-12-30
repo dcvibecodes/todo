@@ -35,6 +35,7 @@ const VERSIONED_ASSETS = [
   '/view-state.js',
   '/status-sync.js',
   '/paste-text.js',
+  '/clipboard-files.js',
   '/rich-text.js',
   '/shortcuts.js',
 ];
@@ -578,6 +579,14 @@ async function attachmentIsActive(file) {
     const row = await db.get('SELECT deleted_at FROM notes WHERE id = ?', [file.owner_id]);
     return Boolean(row && !row.deleted_at);
   }
+  if (file.owner_type === 'doc_attachment') {
+    const row = await db.get(
+      `SELECT a.deleted_at AS attachment_deleted_at, d.deleted_at AS doc_deleted_at
+       FROM attachments a JOIN attachments d ON d.id = a.owner_id AND d.owner_type = 'doc'
+       WHERE a.id = ?`, [file.id]
+    );
+    return Boolean(row && !row.attachment_deleted_at && !row.doc_deleted_at);
+  }
   return false;
 }
 
@@ -606,24 +615,29 @@ async function storageSnapshot(allowedTenants = null) {
   const [reminderText, noteText, docNames, fileRows, largestRows] = await Promise.all([
     db.get(`SELECT COALESCE(SUM(LENGTH(CAST(title AS BLOB)) + LENGTH(CAST(notes AS BLOB))), 0) AS bytes FROM reminders WHERE deleted_at IS NULL`),
     db.get(`SELECT COALESCE(SUM(LENGTH(CAST(title AS BLOB)) + LENGTH(CAST(body AS BLOB))), 0) AS bytes FROM notes WHERE deleted_at IS NULL`),
-    db.get(`SELECT COALESCE(SUM(LENGTH(CAST(name AS BLOB))), 0) AS bytes FROM attachments WHERE owner_type = 'doc' AND deleted_at IS NULL`),
+    db.get(`SELECT COALESCE(SUM(LENGTH(CAST(name AS BLOB))), 0) AS bytes FROM attachments WHERE owner_type IN ('doc', 'doc_attachment') AND deleted_at IS NULL`),
     db.all(`SELECT a.tenant, COALESCE(SUM(COALESCE(a.stored_size, a.size)), 0) AS bytes, COUNT(*) AS files
             FROM attachments a
             LEFT JOIN reminders r ON a.owner_type = 'reminder' AND r.id = a.owner_id
             LEFT JOIN notes n ON a.owner_type = 'note' AND n.id = a.owner_id
+            LEFT JOIN attachments d ON a.owner_type = 'doc_attachment' AND d.id = a.owner_id AND d.owner_type = 'doc'
             WHERE a.deleted_at IS NULL
               AND ((a.owner_type = 'doc')
+                OR (a.owner_type = 'doc_attachment' AND d.deleted_at IS NULL)
                 OR (a.owner_type = 'reminder' AND r.deleted_at IS NULL)
                 OR (a.owner_type = 'note' AND n.deleted_at IS NULL))
             GROUP BY a.tenant`),
     db.all(`SELECT a.id, a.tenant, a.owner_type, a.owner_id, a.name, COALESCE(a.stored_size, a.size) AS size, a.mime,
-                   l.name AS folder_name
+                   COALESCE(l.name, dl.name) AS folder_name
             FROM attachments a
             LEFT JOIN lists l ON l.id = a.folder_id
             LEFT JOIN reminders r ON a.owner_type = 'reminder' AND r.id = a.owner_id
             LEFT JOIN notes n ON a.owner_type = 'note' AND n.id = a.owner_id
+            LEFT JOIN attachments d ON a.owner_type = 'doc_attachment' AND d.id = a.owner_id AND d.owner_type = 'doc'
+            LEFT JOIN lists dl ON dl.id = d.folder_id
             WHERE a.deleted_at IS NULL
               AND ((a.owner_type = 'doc')
+                OR (a.owner_type = 'doc_attachment' AND d.deleted_at IS NULL)
                 OR (a.owner_type = 'reminder' AND r.deleted_at IS NULL)
                 OR (a.owner_type = 'note' AND n.deleted_at IS NULL))
             ORDER BY COALESCE(a.stored_size, a.size) DESC, a.id DESC LIMIT 20`),
@@ -905,7 +919,12 @@ async function purgeTrashItem(type, id) {
       [id]
     );
     if (!file) return false;
-    await removeStoredFiles([file]);
+    const children = await db.all(
+      "SELECT id, stored_name FROM attachments WHERE owner_type = 'doc_attachment' AND owner_id = ?",
+      [id]
+    );
+    await removeStoredFiles([file, ...children]);
+    await db.run("DELETE FROM attachments WHERE owner_type = 'doc_attachment' AND owner_id = ?", [id]);
     await db.run("DELETE FROM attachments WHERE id = ? AND owner_type = 'doc'", [id]);
     return true;
   }
@@ -921,6 +940,22 @@ async function purgeTrashItem(type, id) {
   await db.run('DELETE FROM attachments WHERE owner_type = ? AND owner_id = ?', [ownerType, id]);
   await db.run(`DELETE FROM ${table} WHERE id = ?`, [id]);
   return true;
+}
+
+async function trashDocAttachments(docId, deletedAt) {
+  await db.run(
+    `UPDATE attachments SET deleted_at = ?, revision = revision + 1
+     WHERE owner_type = 'doc_attachment' AND owner_id = ? AND deleted_at IS NULL`,
+    [deletedAt, docId]
+  );
+}
+
+async function restoreDocAttachments(docId) {
+  await db.run(
+    `UPDATE attachments SET deleted_at = NULL, revision = revision + 1
+     WHERE owner_type = 'doc_attachment' AND owner_id = ? AND deleted_at IS NOT NULL`,
+    [docId]
+  );
 }
 
 async function purgeExpiredTrash() {
@@ -2186,7 +2221,8 @@ async function main() {
       if (DOC_ID.test(route)) return tokenHas(token, 'docs:delete');
       if (LIST_ID.test(route)) return tokenHas(token, 'folders');
       if (/^\/attachments\/\d+$/.test(route)) {
-        return tokenHas(token, 'reminders:delete') || tokenHas(token, 'notes:delete') || tokenHas(token, 'docs:delete');
+        return tokenHas(token, 'reminders:delete') || tokenHas(token, 'notes:delete')
+          || tokenHas(token, 'docs:delete') || tokenHas(token, 'docs:write');
       }
       return false;
     }
@@ -2679,7 +2715,7 @@ async function main() {
     const attachments = await db.all(`SELECT id, tenant, owner_type, owner_id, folder_id, name,
       stored_name, mime, size, stored_size, original_size, compression, optimization,
       revision, manual_position, created_at
-      FROM attachments WHERE owner_type IN ('reminder', 'note') AND deleted_at IS NULL ORDER BY id`);
+      FROM attachments WHERE owner_type IN ('reminder', 'note', 'doc_attachment') AND deleted_at IS NULL ORDER BY id`);
     const scratchpad = userId
       ? await db.get('SELECT text, updated_at FROM scratchpad WHERE user_id = ?', [userId])
       : null;
@@ -3625,9 +3661,11 @@ async function main() {
       FROM attachments a
       LEFT JOIN reminders r ON a.owner_type = 'reminder' AND r.id = a.owner_id
       LEFT JOIN notes n ON a.owner_type = 'note' AND n.id = a.owner_id
-      WHERE a.owner_type IN ('reminder', 'note')
+      LEFT JOIN attachments d ON a.owner_type = 'doc_attachment' AND d.id = a.owner_id AND d.owner_type = 'doc'
+      WHERE a.owner_type IN ('reminder', 'note', 'doc_attachment')
         AND ((a.owner_type = 'reminder' AND r.deleted_at IS NULL)
-          OR (a.owner_type = 'note' AND n.deleted_at IS NULL))
+          OR (a.owner_type = 'note' AND n.deleted_at IS NULL)
+          OR (a.owner_type = 'doc_attachment' AND d.deleted_at IS NULL))
       ORDER BY a.id ASC
     `);
     const reminders = await db.all(`
@@ -3652,6 +3690,7 @@ async function main() {
       visibleAttachments = attachments.filter((file) => (
         file.owner_type === 'reminder'
         || (file.owner_type === 'note' && tenants.has('notes'))
+        || (file.owner_type === 'doc_attachment' && tenants.has('docs'))
       ));
     }
     await attachInlineLinks(reminders, req.token);
@@ -4546,6 +4585,48 @@ async function main() {
     res.status(201).json({ attachments: rows });
   });
 
+  app.post('/api/docs/:id/attachments', upload.array('files', 10), async (req, res) => {
+    const id = parseId(req.params.id);
+    const doc = id
+      ? await db.get("SELECT id, folder_id FROM attachments WHERE id = ? AND owner_type = 'doc' AND deleted_at IS NULL", [id])
+      : null;
+    if (!doc) {
+      await removeStoredFiles(req.files);
+      return res.status(404).json({ error: 'File not found' });
+    }
+    if (!req.files || !req.files.length) return res.status(400).json({ error: 'Choose at least one file' });
+    for (const file of req.files) {
+      const format = docFormatForName(file.originalname);
+      const allowed = format && (format.category === 'Images' || format.category === 'PDF');
+      let matches = Boolean(allowed);
+      if (allowed) {
+        try {
+          matches = await docContentMatches(file.path, format);
+        } catch {
+          matches = false;
+        }
+      }
+      if (!matches) {
+        await removeStoredFiles(req.files);
+        return res.status(400).json({ error: 'Only images and PDFs can be attached' });
+      }
+    }
+    let rows;
+    try {
+      rows = await db.transaction(async () => {
+        const saved = await saveUploads(req, {
+          tenant: 'docs', ownerType: 'doc_attachment', ownerId: doc.id, folderId: null,
+        });
+        await db.run("UPDATE attachments SET revision = revision + 1 WHERE id = ? AND owner_type = 'doc'", [doc.id]);
+        return saved;
+      });
+    } catch (err) {
+      await removeStoredFiles(req.files);
+      throw err;
+    }
+    res.status(201).json({ attachments: rows });
+  });
+
   app.post('/api/docs', upload.array('files', 10), async (req, res) => {
     const folderId = req.body.folder_id === undefined || req.body.folder_id === null
       ? await systemFolderId('docs')
@@ -4675,7 +4756,7 @@ async function main() {
     if (req.token) {
       const allowed = file.owner_type === 'reminder'
         || (file.owner_type === 'note' && tokenHas(req.token, 'notes:read'))
-        || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:read'));
+        || ((file.owner_type === 'doc' || file.owner_type === 'doc_attachment') && tokenHas(req.token, 'docs:read'));
       if (!allowed) return denyToken(res);
     }
     const full = path.join(UPLOAD_DIR, file.stored_name);
@@ -4715,7 +4796,7 @@ async function main() {
     if (req.token) {
       const allowed = file.owner_type === 'reminder'
         || (file.owner_type === 'note' && tokenHas(req.token, 'notes:read'))
-        || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:read'));
+        || ((file.owner_type === 'doc' || file.owner_type === 'doc_attachment') && tokenHas(req.token, 'docs:read'));
       if (!allowed) return denyToken(res);
     }
     const format = previewImageFormatForName(file.name)
@@ -4751,7 +4832,7 @@ async function main() {
     if (req.token) {
       const allowed = file.owner_type === 'reminder'
         || (file.owner_type === 'note' && tokenHas(req.token, 'notes:read'))
-        || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:read'));
+        || ((file.owner_type === 'doc' || file.owner_type === 'doc_attachment') && tokenHas(req.token, 'docs:read'));
       if (!allowed) return denyToken(res);
     }
     const ext = path.extname(file.name).toLowerCase();
@@ -4809,6 +4890,8 @@ async function main() {
       await db.run('UPDATE notes SET revision = revision + 1 WHERE id = ?', [file.owner_id]);
     } else if (file.owner_type === 'reminder') {
       await db.run('UPDATE reminders SET revision = revision + 1 WHERE id = ?', [file.owner_id]);
+    } else if (file.owner_type === 'doc_attachment') {
+      await db.run("UPDATE attachments SET revision = revision + 1 WHERE id = ? AND owner_type = 'doc'", [file.owner_id]);
     }
     return file;
   }
@@ -4823,7 +4906,8 @@ async function main() {
       if (file) {
         const allowed = (file.owner_type === 'reminder' && tokenHas(req.token, 'reminders:delete'))
           || (file.owner_type === 'note' && tokenHas(req.token, 'notes:delete'))
-          || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:delete'));
+          || (file.owner_type === 'doc' && tokenHas(req.token, 'docs:delete'))
+          || (file.owner_type === 'doc_attachment' && tokenHas(req.token, 'docs:write'));
         if (!allowed) return denyToken(res);
       }
       const key = idempotencyKeyFrom(req);
@@ -5028,10 +5112,12 @@ async function main() {
           if (current.revision !== req.body.base_revision) {
             return { status: 409, body: { error: 'File changed since your read' } };
           }
+          const deletedAt = new Date().toISOString();
           await db.run(
             "UPDATE attachments SET deleted_at = ?, revision = revision + 1 WHERE id = ? AND owner_type = 'doc'",
-            [new Date().toISOString(), id]
+            [deletedAt, id]
           );
+          await trashDocAttachments(id, deletedAt);
           return { status: 200, body: { ok: true, deleted: true, trashed: true } };
         },
       });
@@ -5040,10 +5126,12 @@ async function main() {
       "SELECT id FROM attachments WHERE id = ? AND owner_type = 'doc' AND deleted_at IS NULL", [id]
     );
     if (!current) return res.status(404).json({ error: 'File not found' });
+    const deletedAt = new Date().toISOString();
     await db.run(
       "UPDATE attachments SET deleted_at = ?, revision = revision + 1 WHERE id = ? AND owner_type = 'doc'",
-      [new Date().toISOString(), id]
+      [deletedAt, id]
     );
+    await trashDocAttachments(id, deletedAt);
     res.json({ ok: true, deleted: true, trashed: true });
   });
 
@@ -5137,6 +5225,9 @@ async function main() {
            WHERE id IN (${placeholders}) AND owner_type = 'doc' AND deleted_at IS NULL`,
           [now, ...ids]
         );
+    if (type === 'docs') {
+      for (const id of ids) await trashDocAttachments(id, now);
+    }
     res.json({ ok: true, deleted: result.changes || 0 });
   });
 
@@ -5175,7 +5266,12 @@ async function main() {
     `);
     const docs = await db.all(`
       SELECT a.id, a.name AS title, a.deleted_at, l.name AS folder_name,
-        COALESCE(a.stored_size, a.size) AS size, 0 AS attachment_count
+        COALESCE(a.stored_size, a.size) + COALESCE((
+          SELECT SUM(COALESCE(c.stored_size, c.size)) FROM attachments c
+          WHERE c.owner_type = 'doc_attachment' AND c.owner_id = a.id
+        ), 0) AS size,
+        (SELECT COUNT(*) FROM attachments c
+          WHERE c.owner_type = 'doc_attachment' AND c.owner_id = a.id) AS attachment_count
       FROM attachments a LEFT JOIN lists l ON l.id = a.folder_id
       WHERE a.owner_type = 'doc' AND a.deleted_at IS NOT NULL
       ORDER BY a.deleted_at DESC, a.id DESC
@@ -5236,6 +5332,7 @@ async function main() {
        ${type === 'docs' ? '' : ', updated_at = ?'} WHERE id = ?`,
       type === 'docs' ? [folderId, id] : [folderId, now, id]
     );
+    if (type === 'docs') await restoreDocAttachments(id);
     res.json({ ok: true, restored: true });
   });
 

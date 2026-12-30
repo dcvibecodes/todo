@@ -768,6 +768,10 @@
           <p id="doc-description-count" class="doc-description-count">0 / 1000</p>
           <p class="inline-link-hint">Type / to link an item</p>
         </div>
+        <div class="ed-section" id="doc-attachments-section" hidden>
+          <div class="ed-section-label">Attachments</div>
+          <div id="doc-attachments" class="attach-list"></div>
+        </div>
         <div class="ed-section">
           <div class="ed-section-label">Folder</div>
           <div class="ed-group">
@@ -1337,6 +1341,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
   <script src="/status-sync.js"></script>
   <script src="/rich-text.js"></script>
   <script src="/paste-text.js"></script>
+  <script src="/clipboard-files.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/app.js"></script>
 </body>

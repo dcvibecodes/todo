@@ -380,6 +380,50 @@ async function init() {
     await run('ALTER TABLE attachments ADD COLUMN manual_position INTEGER');
   }
   await run('CREATE INDEX IF NOT EXISTS idx_attachments_deleted ON attachments(deleted_at)');
+  // Docs gained supporting attachments owned by the Doc (owner_type
+  // 'doc_attachment'). SQLite CHECK constraints cannot be altered in place, so
+  // rebuild only when an existing table still has the old three-value check.
+  const attachmentTable = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'attachments'");
+  if (attachmentTable && !String(attachmentTable.sql || '').includes("'doc_attachment'")) {
+    const attachmentSchema = [
+      ['id', 'INTEGER PRIMARY KEY AUTOINCREMENT'],
+      ['tenant', 'TEXT NOT NULL'],
+      ['owner_type', "TEXT NOT NULL CHECK (owner_type IN ('reminder', 'note', 'doc', 'doc_attachment'))"],
+      ['owner_id', 'INTEGER'],
+      ['folder_id', 'INTEGER REFERENCES lists(id) ON DELETE CASCADE'],
+      ['name', 'TEXT NOT NULL'],
+      ['stored_name', 'TEXT NOT NULL'],
+      ['mime', "TEXT NOT NULL DEFAULT 'application/octet-stream'"],
+      ['size', 'INTEGER NOT NULL DEFAULT 0'],
+      ['created_at', 'TEXT NOT NULL'],
+      ['revision', 'INTEGER NOT NULL DEFAULT 0'],
+      ['stored_size', 'INTEGER'],
+      ['compression', "TEXT NOT NULL DEFAULT ''"],
+      ['original_size', 'INTEGER'],
+      ['optimization', "TEXT NOT NULL DEFAULT ''"],
+      ['description', "TEXT NOT NULL DEFAULT ''"],
+      ['deleted_at', 'TEXT'],
+      ['manual_position', 'INTEGER'],
+      ['item_number', 'INTEGER'],
+      ['highlight', 'TEXT'],
+    ];
+    const existingColumns = new Set((await all('PRAGMA table_info(attachments)')).map((column) => column.name));
+    const copied = attachmentSchema.map(([name]) => name).filter((name) => existingColumns.has(name));
+    await transaction(async () => {
+      await run(`CREATE TABLE attachments_migrated (
+        ${attachmentSchema.map(([name, type]) => `${name} ${type}`).join(',\n        ')}
+      )`);
+      await run(
+        `INSERT INTO attachments_migrated (${copied.join(', ')}) SELECT ${copied.join(', ')} FROM attachments`
+      );
+      await run('DROP TABLE attachments');
+      await run('ALTER TABLE attachments_migrated RENAME TO attachments');
+      await run('CREATE INDEX IF NOT EXISTS idx_attachments_owner ON attachments(owner_type, owner_id)');
+      await run('CREATE INDEX IF NOT EXISTS idx_attachments_folder ON attachments(folder_id)');
+      await run('CREATE INDEX IF NOT EXISTS idx_attachments_tenant ON attachments(tenant)');
+      await run('CREATE INDEX IF NOT EXISTS idx_attachments_deleted ON attachments(deleted_at)');
+    });
+  }
   await run('UPDATE attachments SET stored_size = size WHERE stored_size IS NULL');
   await run('UPDATE attachments SET original_size = size WHERE original_size IS NULL');
   // One shared, never-reused item-number pool across all three tenants.

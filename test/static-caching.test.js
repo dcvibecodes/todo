@@ -18,6 +18,7 @@ const VERSIONED_ASSETS = [
   '/view-state.js',
   '/status-sync.js',
   '/paste-text.js',
+  '/clipboard-files.js',
   '/rich-text.js',
   '/shortcuts.js',
 ];

@@ -2,6 +2,12 @@
 
 A self-hosted, single-user app with three tenants — Reminders, Notes and Docs — each organised with folders. Reminders adds due dates, urgent flags, recurring reminders, natural-language quick add, smart views, floating time zones, a token API for external agents, completed history, dark mode, and web push. Notes and Docs add file attachments and local document storage. No frontend framework and no build step.
 
+## What's New in v5.28.0
+
+- **Paste images and PDFs into editors** - Ctrl+V (Cmd+V on Mac) in a Note body, reminder Notes field or Doc Description attaches image/PDF files from the clipboard. Files stay staged until Save; Cancel discards them. Text, formatted text and tables still paste normally, and screenshots/bitmap-only images get timestamped filenames. Up to 10 files per Save, 25 MB each.
+- **Docs supporting attachments** - A Doc can now carry image/PDF attachments alongside its main file. They appear in the File sheet, count on the Doc card, follow the Doc through moves, Trash, restore and permanent deletion, and are included in storage totals and backups.
+- **Tests** - Added clipboard classification tests and Docs attachment API/migration/lifecycle tests; updated content-hash and service-worker asset coverage.
+
 ## What's New in v5.27.4
 
 - **Interface copy pass using the ui-copy skill** - Tightened Settings hints (density, expanded text size, folder progress, sorting, uploads, API tokens, backups, storage, time model), Formatting Guide intro/footer, Docs empty-state note, file-metadata explanations, empty states, editor floating-zone hint, settings toasts and username-gate wording. Copy only; no feature or layout changes.

@@ -83,6 +83,8 @@ const state = {
   docSnapshot: null,
   notePendingFiles: [],
   noteRemovedFiles: [],
+  docPendingFiles: [],
+  docRemovedFiles: [],
   editorPendingFiles: [],
   editorRemovedFiles: [],
   docsUploadFolder: null,
@@ -5390,6 +5392,22 @@ function noteRow(note, options = {}) {
 
 function docRow(doc, options = {}) {
   const folder = listById(doc.folder_id);
+  const docAttachments = attachmentsFor('doc_attachment', doc.id);
+  const metaParts = [];
+  if (docAttachments.length) {
+    metaParts.push(el('span', {
+      class: 'meta-files',
+      text: `${docAttachments.length} file${docAttachments.length === 1 ? '' : 's'}`,
+    }));
+  }
+  if (formatAddedDate(doc.created_at)) {
+    metaParts.push(el('span', {
+      class: 'meta-added',
+      text: `Added ${formatAddedDate(doc.created_at)}`,
+      title: formatRecordDate(doc.created_at),
+    }));
+  }
+  metaParts.push(itemNumberNode(doc.item_number != null ? doc.item_number : doc.id));
   const body = el('div', { class: 'doc-body' }, [
     el('div', { class: 'doc-main' }, [
       el('div', { class: 'reminder-title', text: doc.name }),
@@ -5408,15 +5426,7 @@ function docRow(doc, options = {}) {
           return description;
         })()
         : null,
-      formatAddedDate(doc.created_at)
-        ? el('div', { class: 'doc-added meta-tail' }, [
-          el('span', {
-            text: `Added ${formatAddedDate(doc.created_at)}`,
-            title: formatRecordDate(doc.created_at),
-          }),
-          itemNumberNode(doc.item_number != null ? doc.item_number : doc.id),
-        ])
-        : itemNumberNode(doc.item_number != null ? doc.item_number : doc.id),
+      el('div', { class: 'doc-added meta-tail' }, metaParts),
     ]),
   ]);
   const storedSize = Number(doc.stored_size || doc.size || 0);
@@ -5848,20 +5858,43 @@ function syncDocSave() {
   const button = $('#doc-save');
   if (!doc || !button) return;
   const name = $('#doc-name').value.trim();
-  const description = inlineFieldValue($('#doc-description')).trim();
-  button.disabled = !name || (Number($('#doc-folder').value) === doc.folder_id
-    && name === doc.name
-    && description === (state.docSnapshot ? state.docSnapshot.description : (doc.description || '')));
+  button.disabled = !name || !docIsDirty();
 }
 
 function docIsDirty() {
   const doc = state.docEditingId ? docById(state.docEditingId) : null;
   if (!doc) return false;
+  if (state.docPendingFiles.length || state.docRemovedFiles.length) return true;
   const name = $('#doc-name').value.trim();
   const description = inlineFieldValue($('#doc-description')).trim();
   const folderId = Number($('#doc-folder').value);
   const snapshot = state.docSnapshot || { name: doc.name, folder_id: doc.folder_id, description: doc.description || '' };
   return name !== snapshot.name || folderId !== snapshot.folder_id || description !== snapshot.description;
+}
+
+function renderDocAttachments() {
+  const wrap = $('#doc-attachments');
+  const section = $('#doc-attachments-section');
+  if (!wrap || !section) return;
+  wrap.replaceChildren();
+  const existing = state.docEditingId
+    ? attachmentsFor('doc_attachment', state.docEditingId).filter((file) => !state.docRemovedFiles.includes(file.id))
+    : [];
+  const imageGallery = existing.filter((file) => isPreviewableImage(file.name));
+  for (const file of existing) {
+    wrap.append(attachmentRow(file, () => {
+      state.docRemovedFiles.push(file.id);
+      renderDocAttachments();
+    }, imageGallery));
+  }
+  for (const file of state.docPendingFiles) {
+    wrap.append(attachmentRow(file, () => {
+      state.docPendingFiles = state.docPendingFiles.filter((item) => item !== file);
+      renderDocAttachments();
+    }));
+  }
+  section.hidden = !wrap.childElementCount;
+  syncDocSave();
 }
 
 function autoGrowDocName() {
@@ -5975,6 +6008,9 @@ function syncDocDescriptionCount() {
 function openDocSheet(doc) {
   state.docEditingId = doc.id;
   state.docSnapshot = { name: doc.name, folder_id: doc.folder_id, description: doc.description || '' };
+  state.docPendingFiles = [];
+  state.docRemovedFiles = [];
+  renderDocAttachments();
   if (!docShareCache || docShareCache.docId !== doc.id) docShareCache = null;
   $('#doc-name').value = doc.name;
   setInlineField($('#doc-description'), doc.description || '');
@@ -6040,7 +6076,8 @@ async function saveDoc(event) {
   const renamed = name !== doc.name;
   const moved = folderId !== doc.folder_id;
   const described = description !== (doc.description || '');
-  if (!renamed && !moved && !described) {
+  const attachmentsChanged = state.docPendingFiles.length > 0 || state.docRemovedFiles.length > 0;
+  if (!renamed && !moved && !described && !attachmentsChanged) {
     closeSheet('#doc-sheet');
     return;
   }
@@ -6048,13 +6085,25 @@ async function saveDoc(event) {
   button.disabled = true;
   button.textContent = 'Saving…';
   try {
-    await api('/api/docs/' + doc.id, { method: 'PATCH', body: { folder_id: folderId, name, description } });
+    if (renamed || moved || described) {
+      await api('/api/docs/' + doc.id, { method: 'PATCH', body: { folder_id: folderId, name, description } });
+    }
+    while (state.docRemovedFiles.length) {
+      const fileId = state.docRemovedFiles[0];
+      await api('/api/attachments/' + fileId, { method: 'DELETE' });
+      state.docRemovedFiles = state.docRemovedFiles.filter((id) => id !== fileId);
+    }
+    if (state.docPendingFiles.length) {
+      const uploaded = state.docPendingFiles.slice();
+      await uploadFiles('/api/docs/' + doc.id + '/attachments', uploaded);
+      state.docPendingFiles = state.docPendingFiles.filter((file) => !uploaded.includes(file));
+    }
     docShareCache = null;
     state.storage = null;
     closeSheet('#doc-sheet');
     await loadState();
     render();
-    toast(renamed ? 'File renamed' : moved ? 'File moved' : 'Description saved');
+    toast(renamed ? 'File renamed' : moved ? 'File moved' : described ? 'Description saved' : 'File saved');
   } catch (err) {
     toast(err.message);
   } finally {
@@ -10999,7 +11048,7 @@ function handleRichPaste(editor, event) {
   });
 }
 
-function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel }) {
+function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel, onFilePaste }) {
   if (!body || !toolbar) return null;
   const editor = richEditorFor(body);
   editor.toolbar = toolbar;
@@ -11043,7 +11092,10 @@ function bindRichEditor({ body, toolbar, linkRow, linkUrl, linkApply, linkCancel
     }
     handleRichKeydown(editor, event);
   });
-  body.addEventListener('paste', (event) => handleRichPaste(editor, event));
+  body.addEventListener('paste', (event) => {
+    if (onFilePaste && onFilePaste(event)) return;
+    handleRichPaste(editor, event);
+  });
   body.addEventListener('input', () => {
     if (tableSelection && tableSelection.editor === editor) clearTableSelection();
     syncTableResizeHandles(editor);
@@ -14003,6 +14055,7 @@ $('#n-more-toggle').addEventListener('click', toggleNoteMore);
     linkUrl: $('#note-link-url'),
     linkApply: $('#note-link-apply'),
     linkCancel: $('#note-link-cancel'),
+    onFilePaste: handleNoteBodyPaste,
   });
   bindRichEditor({
     body: $('#e-notes'),
@@ -14011,6 +14064,7 @@ $('#n-more-toggle').addEventListener('click', toggleNoteMore);
     linkUrl: $('#e-note-link-url'),
     linkApply: $('#e-note-link-apply'),
     linkCancel: $('#e-note-link-cancel'),
+    onFilePaste: handleReminderNotesPaste,
   });
 })();
 function normalizePastedText(text) {
@@ -14063,11 +14117,105 @@ function insertPlainClipboardText(event) {
   event.preventDefault();
   insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
 }
-function insertPlainClipboardText(event) {
-  event.preventDefault();
-  insertPlainTextAsBlocks(event.clipboardData ? event.clipboardData.getData('text/plain') : '');
+
+function clipboardFileList(data) {
+  const files = [];
+  if (data && data.items) {
+    for (const item of Array.from(data.items)) {
+      if (item.kind !== 'file') continue;
+      const file = item.getAsFile();
+      if (file) files.push(file);
+    }
+  }
+  if (files.length) return files;
+  return data && data.files ? Array.from(data.files) : [];
 }
-$('#doc-description').addEventListener('paste', insertPlainClipboardText);
+
+function notifyAttachmentPaste(plan) {
+  const parts = [];
+  if (plan.files.length) {
+    parts.push(`${plan.files.length} file${plan.files.length === 1 ? '' : 's'} attached`);
+  }
+  const rejected = plan.rejected[0];
+  if (rejected) {
+    const name = rejected.file && rejected.file.name ? rejected.file.name : 'File';
+    if (rejected.reason === 'size') parts.push(`${name} is larger than 25 MB`);
+    else if (rejected.reason === 'empty') parts.push(`${name} is empty`);
+    else if (rejected.reason === 'limit') parts.push('Up to 10 files can be added at once');
+    else if (rejected.reason === 'type') parts.push('Only images and PDFs can be pasted');
+  }
+  if (parts.length) toast(parts.join(' · '));
+}
+
+function handleAttachmentPaste(event, { batchCount, reservedNames, onStage }) {
+  const helper = window.WorkspaceClipboardFiles;
+  const data = event.clipboardData;
+  if (!helper || !data) return false;
+  const files = clipboardFileList(data);
+  if (!files.length) return false;
+  const plan = helper.planPaste({
+    html: data.getData('text/html') || '',
+    plain: data.getData('text/plain') || '',
+    files,
+    batchCount,
+    reservedNames,
+  });
+  if (plan.useText) return false;
+  event.preventDefault();
+  if (plan.files.length) onStage(plan.files);
+  notifyAttachmentPaste(plan);
+  return true;
+}
+
+function revealEditorAttachments() {
+  const more = $('#e-more');
+  if (more && more.hidden) toggleEditorMore();
+}
+
+function revealNoteAttachments() {
+  const more = $('#n-more');
+  if (more && more.hidden) toggleNoteMore();
+}
+
+function handleNoteBodyPaste(event) {
+  return handleAttachmentPaste(event, {
+    batchCount: state.notePendingFiles.length,
+    reservedNames: state.notePendingFiles.map((file) => file.name),
+    onStage: (files) => {
+      state.notePendingFiles.push(...files);
+      renderNoteAttachments();
+      revealNoteAttachments();
+    },
+  });
+}
+
+function handleReminderNotesPaste(event) {
+  return handleAttachmentPaste(event, {
+    batchCount: state.editorPendingFiles.length,
+    reservedNames: state.editorPendingFiles.map((file) => file.name),
+    onStage: (files) => {
+      state.editorPendingFiles.push(...files);
+      renderEditorAttachments();
+      revealEditorAttachments();
+    },
+  });
+}
+
+function handleDocDescriptionPaste(event) {
+  return handleAttachmentPaste(event, {
+    batchCount: state.docPendingFiles.length,
+    reservedNames: state.docPendingFiles.map((file) => file.name),
+    onStage: (files) => {
+      state.docPendingFiles.push(...files);
+      renderDocAttachments();
+    },
+  });
+}
+
+$('#doc-description').addEventListener('paste', (event) => {
+  if (handleDocDescriptionPaste(event)) return;
+  insertPlainClipboardText(event);
+});
 
 function insertNormalizedParagraphs(event) {
   if (event.inputType !== 'insertFromDictation' && event.inputType !== 'insertText') return;
