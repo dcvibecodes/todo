@@ -536,6 +536,7 @@ async function api(path, options = {}) {
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
   }
+  if (options.signal) init.signal = options.signal;
   if (state.csrfToken && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(init.method.toUpperCase())) {
     init.headers['X-CSRF-Token'] = state.csrfToken;
   }
@@ -1711,11 +1712,22 @@ async function logout() {
 // a local (optimistic) edit landed while this request was in flight.
 let stateLoadSeq = 0;
 let stateLocalVersion = 0;
+const STATE_LOAD_TIMEOUT_MS = 30000;
 
 async function loadState() {
   const seq = ++stateLoadSeq;
   const localVersion = stateLocalVersion;
-  const data = await api('/api/state');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STATE_LOAD_TIMEOUT_MS);
+  let data;
+  try {
+    data = await api('/api/state', { signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('The connection timed out or dropped.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   if (seq !== stateLoadSeq || localVersion !== stateLocalVersion) return false;
   state.lists = data.lists || [];
   state.reminders = data.reminders || [];
@@ -1749,7 +1761,8 @@ async function refreshState() {
     btn.classList.add('loading');
   });
   try {
-    await loadState();
+    const applied = await loadState();
+    if (!applied) return false;
     render();
     toast('Refreshed');
     return true;

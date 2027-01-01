@@ -25,3 +25,19 @@ test('resume state refreshes are throttled to avoid overlapping heavy downloads'
   assert.match(app, /now - lastResumeRefreshAt < 20000/);
   assert.match(app, /lastResumeRefreshAt = Date\.now\(\);/);
 });
+
+test('state loads abort after a timeout and the refresh spinner always stops', () => {
+  assert.match(app, /const STATE_LOAD_TIMEOUT_MS = 30000;/);
+  assert.match(app, /const controller = new AbortController\(\);/);
+  assert.match(app, /setTimeout\(\(\) => controller\.abort\(\), STATE_LOAD_TIMEOUT_MS\)/);
+  assert.match(app, /api\('\/api\/state', \{ signal: controller\.signal \}\)/);
+  assert.match(app, /if \(err && err\.name === 'AbortError'\) throw new Error\('The connection timed out or dropped\.'\);/);
+  assert.match(app, /clearTimeout\(timer\);/);
+  assert.match(app, /if \(options\.signal\) init\.signal = options\.signal;/);
+});
+
+test('refresh only renders and reports success when the state load was applied', () => {
+  const start = app.indexOf('async function refreshState()');
+  const block = app.slice(start, app.indexOf('/* ---------------- Pull to refresh', start));
+  assert.match(block, /const applied = await loadState\(\);\s*if \(!applied\) return false;\s*render\(\);\s*toast\('Refreshed'\);/);
+});
