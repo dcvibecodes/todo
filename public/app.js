@@ -2833,6 +2833,7 @@ function render() {
   state.justAddedId = null;
   applyPendingInlineFocus();
   scheduleLinkChipOverflowSync();
+  pruneObservedLinkChips();
   document.body.classList.remove('app-loading');
 }
 
@@ -7326,39 +7327,109 @@ function stripLinks(root) {
 
 const linkTitleCache = new Map();
 const linkTitlePending = new Map();
+const LINK_TITLE_MAX_IN_FLIGHT = 3;
+const linkTitleQueue = [];
+let linkTitleInFlight = 0;
+const linkChipObserverTargets = new Set();
+let linkChipObserver = null;
+
+function pumpLinkTitleQueue() {
+  while (linkTitleInFlight < LINK_TITLE_MAX_IN_FLIGHT && linkTitleQueue.length) {
+    const job = linkTitleQueue.shift();
+    linkTitleInFlight += 1;
+    Promise.resolve()
+      .then(job.task)
+      .catch(() => '')
+      .then((title) => {
+        linkTitleInFlight -= 1;
+        job.resolve(title);
+        pumpLinkTitleQueue();
+      });
+  }
+}
 
 function loadLinkTitle(url) {
   if (linkTitleCache.has(url)) return Promise.resolve(linkTitleCache.get(url));
   if (linkTitlePending.has(url)) return linkTitlePending.get(url);
-  const pending = api(`/api/link-title?url=${encodeURIComponent(url)}`)
-    .then((data) => {
-      const title = typeof data.title === 'string' ? data.title.trim() : '';
-      linkTitleCache.set(url, title);
-      return title;
-    })
-    .catch(() => {
-      linkTitleCache.set(url, '');
-      return '';
-    })
-    .finally(() => linkTitlePending.delete(url));
+  const pending = new Promise((resolve) => {
+    linkTitleQueue.push({
+      task: () => api(`/api/link-title?url=${encodeURIComponent(url)}`)
+        .then((data) => {
+          const title = typeof data.title === 'string' ? data.title.trim() : '';
+          linkTitleCache.set(url, title);
+          return title;
+        })
+        .catch(() => {
+          linkTitleCache.set(url, '');
+          return '';
+        }),
+      resolve,
+    });
+    pumpLinkTitleQueue();
+  }).finally(() => linkTitlePending.delete(url));
   linkTitlePending.set(url, pending);
   return pending;
 }
 
+function showLinkTitle(anchor, label, url, title) {
+  if (!title) return;
+  label.textContent = title;
+  anchor.title = `${title}\n${url}`;
+  anchor.setAttribute('aria-label', `Open ${title}`);
+  anchor.classList.add('has-title');
+  scheduleLinkChipOverflowSync();
+}
+
 function applyLinkTitle(anchor, label, url) {
-  loadLinkTitle(url).then((title) => {
-    if (!title) return;
-    label.textContent = title;
-    anchor.title = `${title}\n${url}`;
-    anchor.setAttribute('aria-label', `Open ${title}`);
-    anchor.classList.add('has-title');
-    scheduleLinkChipOverflowSync();
-  });
+  loadLinkTitle(url).then((title) => showLinkTitle(anchor, label, url, title));
+}
+
+function linkChipObserverInstance() {
+  if (linkChipObserver) return linkChipObserver;
+  if (typeof IntersectionObserver !== 'function') return null;
+  linkChipObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const chip = entry.target;
+      linkChipObserver.unobserve(chip);
+      linkChipObserverTargets.delete(chip);
+      const url = chip.dataset.linkTitleUrl;
+      delete chip.dataset.linkTitleUrl;
+      const label = chip.querySelector('.link-domain');
+      if (url && label) applyLinkTitle(chip, label, url);
+    }
+  }, { rootMargin: '200px 0px' });
+  return linkChipObserver;
+}
+
+function observeLinkChip(anchor, label, url) {
+  if (linkTitleCache.has(url)) {
+    showLinkTitle(anchor, label, url, linkTitleCache.get(url));
+    return;
+  }
+  const observer = linkChipObserverInstance();
+  if (!observer) {
+    applyLinkTitle(anchor, label, url);
+    return;
+  }
+  anchor.dataset.linkTitleUrl = url;
+  linkChipObserverTargets.add(anchor);
+  observer.observe(anchor);
+}
+
+function pruneObservedLinkChips() {
+  if (!linkChipObserver) return;
+  for (const chip of linkChipObserverTargets) {
+    if (chip.isConnected) continue;
+    linkChipObserver.unobserve(chip);
+    linkChipObserverTargets.delete(chip);
+  }
 }
 
 function linkChip(url) {
   // Compact chip (icon + title, falling back to the domain) instead of a full
   // magenta URL. No third-party favicon service — the link glyph is inline SVG.
+  // Titles load lazily only for chips near the viewport, a few at a time.
   const href = toHref(url);
   const domain = domainOf(href);
   const label = el('span', { class: 'link-domain', text: domain });
@@ -7374,7 +7445,7 @@ function linkChip(url) {
     el('span', { html: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 007.07 0l3.54-3.54a5 5 0 00-7.07-7.07L12 5M14 10a5 5 0 00-7.07 0L3.39 13.54a5 5 0 007.07 7.07L12 19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' }),
     label,
   ]);
-  applyLinkTitle(anchor, label, href);
+  observeLinkChip(anchor, label, href);
   return anchor;
 }
 

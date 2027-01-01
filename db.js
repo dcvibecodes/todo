@@ -517,6 +517,11 @@ async function init() {
           WHERE id = 1;
       END`);
   }
+  await run(`CREATE TABLE IF NOT EXISTS link_titles (
+    key TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+  )`);
   await run(`CREATE TABLE IF NOT EXISTS push_subscriptions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     endpoint TEXT UNIQUE NOT NULL,

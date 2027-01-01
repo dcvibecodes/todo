@@ -1754,9 +1754,18 @@ async function resolveList(ref) {
 }
 
 const LINK_TITLE_TTL = 24 * 60 * 60 * 1000;
-const LINK_TITLE_MAX_ENTRIES = 500;
+const LINK_TITLE_FAILURE_TTL = 60 * 60 * 1000;
+const LINK_TITLE_MAX_ENTRIES = 2000;
+const LINK_TITLE_MAX_CONCURRENT = 4;
+const LINK_TITLE_MAX_QUEUE = 96;
+const LINK_TITLE_TIMEOUT = 6000;
+const LINK_TITLE_YOUTUBE_TIMEOUT = 5000;
+const LINK_TITLE_MAX_BYTES = 192 * 1024;
 const linkTitleCache = new Map();
 const linkTitlePending = new Map();
+const linkTitleQueue = [];
+let linkTitleActive = 0;
+const linkTitleHeadEnd = /<\/head>/i;
 
 function isPrivateAddress(address) {
   const ip = String(address || '').toLowerCase();
@@ -1792,11 +1801,12 @@ async function assertPublicUrl(url) {
   }
 }
 
-async function readLimited(response, maxBytes) {
+async function readLimited(response, maxBytes, stopPattern = null) {
   if (!response.body) return '';
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
+  let probe = '';
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -1805,7 +1815,15 @@ async function readLimited(response, maxBytes) {
       await reader.cancel().catch(() => {});
       break;
     }
-    chunks.push(Buffer.from(value));
+    const chunk = Buffer.from(value);
+    chunks.push(chunk);
+    if (stopPattern) {
+      probe += chunk.toString('utf8');
+      if (stopPattern.test(probe)) {
+        await reader.cancel().catch(() => {});
+        break;
+      }
+    }
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -1861,11 +1879,42 @@ function youtubeVideoId(value) {
   return null;
 }
 
-async function fetchYouTubeTitle(value) {
+function linkTitleSignal(signal, ms) {
+  const timeout = AbortSignal.timeout(ms);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+function pumpLinkTitleQueue() {
+  while (linkTitleActive < LINK_TITLE_MAX_CONCURRENT && linkTitleQueue.length) {
+    const job = linkTitleQueue.shift();
+    linkTitleActive += 1;
+    Promise.resolve()
+      .then(job.task)
+      .catch(() => '')
+      .then((value) => {
+        linkTitleActive -= 1;
+        job.resolve(value);
+        pumpLinkTitleQueue();
+      });
+  }
+}
+
+function queueLinkTitleFetch(task) {
+  return new Promise((resolve) => {
+    if (linkTitleQueue.length >= LINK_TITLE_MAX_QUEUE) {
+      resolve(null);
+      return;
+    }
+    linkTitleQueue.push({ task, resolve });
+    pumpLinkTitleQueue();
+  });
+}
+
+async function fetchYouTubeTitle(value, signal = null) {
   try {
     const response = await fetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(value)}&format=json`,
-      { signal: AbortSignal.timeout(5000), headers: { accept: 'application/json' } }
+      { signal: linkTitleSignal(signal, LINK_TITLE_YOUTUBE_TIMEOUT), headers: { accept: 'application/json' } }
     );
     if (!response.ok) return '';
     const data = await response.json();
@@ -1875,21 +1924,22 @@ async function fetchYouTubeTitle(value) {
   }
 }
 
-async function fetchLinkTitle(value) {
+async function fetchLinkTitle(value, signal = null) {
   let current;
   try { current = new URL(value); } catch { return ''; }
   if (!/^https?:$/.test(current.protocol)) return '';
   const youtube = youtubeVideoId(current.href);
   if (youtube) {
-    const videoTitle = await fetchYouTubeTitle(current.href);
+    const videoTitle = await fetchYouTubeTitle(current.href, signal);
     if (videoTitle) return videoTitle;
   }
   try {
     for (let redirects = 0; redirects < 4; redirects += 1) {
+      if (signal && signal.aborted) return '';
       await assertPublicUrl(current);
       const response = await fetch(current, {
         redirect: 'manual',
-        signal: AbortSignal.timeout(6000),
+        signal: linkTitleSignal(signal, LINK_TITLE_TIMEOUT),
         headers: {
           accept: 'text/html,application/xhtml+xml',
           'user-agent': 'WorkspaceLinkTitle/1.0',
@@ -1904,7 +1954,7 @@ async function fetchLinkTitle(value) {
       if (!response.ok) return '';
       const contentType = String(response.headers.get('content-type') || '');
       if (contentType && !/html/i.test(contentType)) return '';
-      const html = await readLimited(response, 512 * 1024);
+      const html = await readLimited(response, LINK_TITLE_MAX_BYTES, linkTitleHeadEnd);
       return extractLinkTitle(html);
     }
   } catch {
@@ -1913,22 +1963,43 @@ async function fetchLinkTitle(value) {
   return '';
 }
 
-function cachedLinkTitle(key) {
-  const hit = linkTitleCache.get(key);
-  if (!hit) return undefined;
-  if (Date.now() - hit.at > LINK_TITLE_TTL) {
-    linkTitleCache.delete(key);
-    return undefined;
-  }
-  return hit.title;
-}
-
-function cacheLinkTitle(key, title) {
+function rememberLinkTitle(key, title, at) {
+  linkTitleCache.delete(key);
   if (linkTitleCache.size >= LINK_TITLE_MAX_ENTRIES) {
     const oldest = linkTitleCache.keys().next().value;
     if (oldest) linkTitleCache.delete(oldest);
   }
-  linkTitleCache.set(key, { title, at: Date.now() });
+  linkTitleCache.set(key, { title, at });
+}
+
+function linkTitleExpired(entry) {
+  const ttl = entry.title ? LINK_TITLE_TTL : LINK_TITLE_FAILURE_TTL;
+  return Date.now() - entry.at > ttl;
+}
+
+async function cachedLinkTitle(key) {
+  const hit = linkTitleCache.get(key);
+  if (hit && !linkTitleExpired(hit)) {
+    rememberLinkTitle(key, hit.title, hit.at);
+    return hit.title;
+  }
+  if (hit) linkTitleCache.delete(key);
+  const row = await db.get('SELECT title, fetched_at FROM link_titles WHERE key = ?', [key]);
+  if (!row) return undefined;
+  const entry = { title: row.title || '', at: row.fetched_at };
+  if (linkTitleExpired(entry)) return undefined;
+  rememberLinkTitle(key, entry.title, entry.at);
+  return entry.title;
+}
+
+async function cacheLinkTitle(key, title) {
+  const at = Date.now();
+  rememberLinkTitle(key, title, at);
+  await db.run(
+    `INSERT INTO link_titles (key, title, fetched_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET title = excluded.title, fetched_at = excluded.fetched_at`,
+    [key, title, at]
+  ).catch(() => {});
 }
 
 async function main() {
@@ -3712,10 +3783,14 @@ async function main() {
 
   // Resolve a page/video title for a link chip. Session-only, cached and
   // restricted to public HTTP(S) hosts so it cannot probe the local network.
+  // Outbound fetches share a small queue so a card list cannot flood the VPS.
   app.get('/api/link-title', async (req, res) => {
     if (req.token) return denyToken(res);
     const raw = text(req.query.url, 2000);
     if (!raw) return res.status(400).json({ error: 'URL is required' });
+    if (/[\s\u0000-\u001f\u007f]/.test(raw)) {
+      return res.status(400).json({ error: 'Invalid URL' });
+    }
     let parsed;
     try { parsed = new URL(raw); } catch { return res.status(400).json({ error: 'Invalid URL' }); }
     if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) {
@@ -3723,17 +3798,32 @@ async function main() {
     }
     parsed.hash = '';
     const key = parsed.href;
-    const cached = cachedLinkTitle(key);
+    const cached = await cachedLinkTitle(key);
     if (cached !== undefined) return res.json({ url: key, title: cached });
-    let pending = linkTitlePending.get(key);
-    if (!pending) {
-      pending = fetchLinkTitle(key).finally(() => linkTitlePending.delete(key));
-      linkTitlePending.set(key, pending);
-    }
-    const title = await pending;
-    cacheLinkTitle(key, title);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ url: key, title });
+    const abort = new AbortController();
+    const onClose = () => { if (!res.writableEnded) abort.abort(); };
+    res.on('close', onClose);
+    try {
+      let pending = linkTitlePending.get(key);
+      let ownsPending = false;
+      if (!pending) {
+        ownsPending = true;
+        pending = queueLinkTitleFetch(() => fetchLinkTitle(key, abort.signal))
+          .finally(() => linkTitlePending.delete(key));
+        linkTitlePending.set(key, pending);
+      }
+      const title = await pending;
+      if (abort.signal.aborted) return;
+      if (title === null) {
+        res.json({ url: key, title: '' });
+        return;
+      }
+      if (ownsPending || title) await cacheLinkTitle(key, title);
+      res.json({ url: key, title });
+    } finally {
+      res.off('close', onClose);
+    }
   });
 
   // Full-history search for the UI: /api/state only carries each list's
