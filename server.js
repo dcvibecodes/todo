@@ -3694,6 +3694,27 @@ async function main() {
     return reminders;
   }
 
+  // Session state carries only a card preview of long note bodies. The full
+  // body is fetched from /api/notes/:id or /api/reminders/:id when expanded,
+  // copied or edited, keeping the slow-link state payload small.
+  const STATE_PREVIEW_CHARS = 240;
+  function compactStateBodies(reminders, notes) {
+    for (const reminder of reminders) {
+      const plain = String(reminder.notes || '');
+      const rich = String(reminder.notes_html || '');
+      if (plain.length <= STATE_PREVIEW_CHARS && rich.length <= STATE_PREVIEW_CHARS) continue;
+      if (plain.length > STATE_PREVIEW_CHARS) reminder.notes = plain.slice(0, STATE_PREVIEW_CHARS);
+      if (rich.length > STATE_PREVIEW_CHARS) reminder.notes_html = rich.slice(0, STATE_PREVIEW_CHARS);
+      reminder.notes_lazy = 1;
+    }
+    for (const note of notes) {
+      const body = String(note.body || '');
+      if (body.length <= STATE_PREVIEW_CHARS) continue;
+      note.body = body.slice(0, STATE_PREVIEW_CHARS);
+      note.body_lazy = 1;
+    }
+  }
+
   app.get('/api/state', async (req, res) => {
     const settings = await getSettings();
     const thirtyDayCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -3749,6 +3770,7 @@ async function main() {
       ORDER BY r.sort_order, r.id
     `, [cutoffs['1m'], cutoffs['3m'], cutoffs['6m'], cutoffs['12m']]);
     await applyOccurrenceOverrides(reminders);
+    if (!req.token) compactStateBodies(reminders, notes);
     let visibleLists = lists;
     let visibleNotes = notes;
     let visibleDocs = docs;

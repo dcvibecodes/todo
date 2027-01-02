@@ -27,11 +27,12 @@ test('resume state refreshes are throttled to avoid overlapping heavy downloads'
 });
 
 test('state loads abort after a timeout and the refresh spinner always stops', () => {
-  assert.match(app, /const STATE_LOAD_TIMEOUT_MS = 30000;/);
+  assert.match(app, /const STATE_LOAD_TIMEOUT_MS = 60000;/);
+  assert.match(app, /if \(stateLoadController\) stateLoadController\.abort\(\);/);
   assert.match(app, /const controller = new AbortController\(\);/);
   assert.match(app, /setTimeout\(\(\) => controller\.abort\(\), STATE_LOAD_TIMEOUT_MS\)/);
   assert.match(app, /api\('\/api\/state', \{ signal: controller\.signal \}\)/);
-  assert.match(app, /if \(err && err\.name === 'AbortError'\) throw new Error\('The connection timed out or dropped\.'\);/);
+  assert.match(app, /if \(err && err\.name === 'AbortError'\) \{\s*if \(seq !== stateLoadSeq\) return false;\s*throw new Error\('The connection timed out or dropped\.'\);/);
   assert.match(app, /clearTimeout\(timer\);/);
   assert.match(app, /if \(options\.signal\) init\.signal = options\.signal;/);
 });

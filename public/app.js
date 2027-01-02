@@ -1712,21 +1712,116 @@ async function logout() {
 // a local (optimistic) edit landed while this request was in flight.
 let stateLoadSeq = 0;
 let stateLocalVersion = 0;
-const STATE_LOAD_TIMEOUT_MS = 30000;
+const STATE_LOAD_TIMEOUT_MS = 60000;
+let stateLoadController = null;
+// Full bodies loaded on demand; /api/state only carries 240-character previews.
+const fullBodyCache = { notes: new Map(), reminders: new Map() };
+const bodyLoads = new Map();
+
+function rememberFullNote(note, full) {
+  if (!note || !full) return;
+  note.body = full.body || '';
+  if (full.body_format) note.body_format = full.body_format;
+  if (full.revision !== undefined) note.revision = full.revision;
+  if (Array.isArray(full.links)) note.links = full.links;
+  note.body_lazy = 0;
+  fullBodyCache.notes.set(note.id, {
+    revision: note.revision,
+    body: note.body,
+    body_format: note.body_format,
+    links: note.links,
+  });
+}
+
+function rememberFullReminder(reminder, full) {
+  if (!reminder || !full) return;
+  reminder.notes = full.notes || '';
+  reminder.notes_html = full.notes_html || null;
+  if (full.revision !== undefined) reminder.revision = full.revision;
+  if (Array.isArray(full.links)) reminder.links = full.links;
+  reminder.notes_lazy = 0;
+  fullBodyCache.reminders.set(reminder.id, {
+    revision: reminder.revision,
+    notes: reminder.notes,
+    notes_html: reminder.notes_html,
+    links: reminder.links,
+  });
+}
+
+function applyCachedFullBodies() {
+  for (const note of state.notes) {
+    if (!note.body_lazy) continue;
+    const cached = fullBodyCache.notes.get(note.id);
+    if (!cached) continue;
+    if (cached.revision !== note.revision) {
+      fullBodyCache.notes.delete(note.id);
+      continue;
+    }
+    note.body = cached.body;
+    note.body_format = cached.body_format;
+    if (cached.links) note.links = cached.links;
+    note.body_lazy = 0;
+  }
+  for (const reminder of state.reminders) {
+    if (!reminder.notes_lazy) continue;
+    const cached = fullBodyCache.reminders.get(reminder.id);
+    if (!cached) continue;
+    if (cached.revision !== reminder.revision) {
+      fullBodyCache.reminders.delete(reminder.id);
+      continue;
+    }
+    reminder.notes = cached.notes;
+    reminder.notes_html = cached.notes_html;
+    if (cached.links) reminder.links = cached.links;
+    reminder.notes_lazy = 0;
+  }
+}
+
+async function ensureNoteBody(note) {
+  if (!note || !note.body_lazy) return note;
+  const key = 'note:' + note.id;
+  if (bodyLoads.has(key)) return bodyLoads.get(key);
+  const pending = api('/api/notes/' + note.id).then((data) => {
+    const full = data && data.note;
+    if (full) rememberFullNote(note, full);
+    return note;
+  }).finally(() => bodyLoads.delete(key));
+  bodyLoads.set(key, pending);
+  return pending;
+}
+
+async function ensureReminderBody(reminder) {
+  if (!reminder || !reminder.notes_lazy) return reminder;
+  const key = 'reminder:' + reminder.id;
+  if (bodyLoads.has(key)) return bodyLoads.get(key);
+  const pending = api('/api/reminders/' + reminder.id).then((data) => {
+    const full = data && data.reminder;
+    if (full) rememberFullReminder(reminder, full);
+    return reminder;
+  }).finally(() => bodyLoads.delete(key));
+  bodyLoads.set(key, pending);
+  return pending;
+}
 
 async function loadState() {
   const seq = ++stateLoadSeq;
   const localVersion = stateLocalVersion;
+  if (stateLoadController) stateLoadController.abort();
   const controller = new AbortController();
+  stateLoadController = controller;
   const timer = setTimeout(() => controller.abort(), STATE_LOAD_TIMEOUT_MS);
   let data;
   try {
     data = await api('/api/state', { signal: controller.signal });
   } catch (err) {
-    if (err && err.name === 'AbortError') throw new Error('The connection timed out or dropped.');
+    if (err && err.name === 'AbortError') {
+      if (seq !== stateLoadSeq) return false;
+      throw new Error('The connection timed out or dropped.');
+    }
     throw err;
   } finally {
     clearTimeout(timer);
+    if (stateLoadController === controller) stateLoadController = null;
   }
   if (seq !== stateLoadSeq || localVersion !== stateLocalVersion) return false;
   state.lists = data.lists || [];
@@ -1735,6 +1830,7 @@ async function loadState() {
   state.docs = data.docs || [];
   state.docFormats = data.docs_formats || [];
   state.attachments = data.attachments || [];
+  applyCachedFullBodies();
   applyDocsFormatUI();
   state.settings = data.settings || {};
   state.storeEpoch = data.store_epoch || null;
@@ -5294,6 +5390,37 @@ function decorateCodeBlocks(root) {
   }
 }
 
+function noteBodyElement(note) {
+  if (!note || !note.body) return null;
+  const html = note.body_format === 'html';
+  const full = el('div', {
+    class: 'reminder-note-full',
+    html: html ? safeNoteHtml(note.body, false) : noteMarkdownHtml(note.body),
+  });
+  linkifyElement(full);
+  if (html) decorateCodeBlocks(full);
+  const preview = el('div', {
+    class: 'reminder-note-preview',
+    html: html ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
+  });
+  stripLinks(preview);
+  return el('div', { class: 'reminder-notes' }, [preview, full]);
+}
+
+function refreshNoteRowBody(row, note) {
+  if (!row || !note) return;
+  const old = row.querySelector('.reminder-notes');
+  const fresh = noteBodyElement(note);
+  if (!fresh) return;
+  if (old && old.classList.contains('is-expanded')) fresh.classList.add('is-expanded');
+  if (old) old.replaceWith(fresh);
+  else {
+    const bodyEl = row.querySelector('.reminder-body');
+    if (bodyEl) bodyEl.append(fresh);
+  }
+  syncNoteExpanders();
+}
+
 function noteRow(note, options = {}) {
   const folder = listById(note.folder_id);
   const attachments = attachmentsFor('note', note.id);
@@ -5321,20 +5448,7 @@ function noteRow(note, options = {}) {
         ])
         : itemNumberNode(noteNumber),
     ]),
-    note.body ? (() => {
-      const full = el('div', {
-        class: 'reminder-note-full',
-        html: note.body_format === 'html' ? safeNoteHtml(note.body, false) : noteMarkdownHtml(note.body),
-      });
-      linkifyElement(full);
-      if (note.body_format === 'html') decorateCodeBlocks(full);
-      const preview = el('div', {
-        class: 'reminder-note-preview',
-        html: note.body_format === 'html' ? safeNoteHtml(note.body, true) : noteMarkdownHtml(note.body),
-      });
-      stripLinks(preview);
-      return el('div', { class: 'reminder-notes' }, [preview, full]);
-    })() : null,
+    noteBodyElement(note),
   ]);
   const extras = attachmentExtras(attachments);
   if (extras) body.append(extras);
@@ -5346,6 +5460,12 @@ function noteRow(note, options = {}) {
     html: ICON('copy', 'ic'),
     onclick: async (event) => {
       event.stopPropagation();
+      try {
+        await ensureNoteBody(note);
+      } catch {
+        toast('Could not load note');
+        return;
+      }
       const htmlBody = note.body_format === 'html'
         ? safeNoteHtml(note.body, false)
         : noteMarkdownHtml(note.body);
@@ -7794,24 +7914,64 @@ function collapseExpandedNote() {
 // One toggle for every card. A readable note expands and grows; a card with no
 // note body (title-only, empty, or links only) just grows its title, so the
 // reader-size half still works when there is nothing to reveal.
+function rowBodyTarget(row) {
+  if (row.dataset.noteId) {
+    const id = Number(row.dataset.noteId);
+    const note = noteById(id) || state.searchNotes.find((item) => item.id === id) || null;
+    if (!note) return null;
+    return {
+      lazy: Boolean(note.body_lazy),
+      ensure: () => ensureNoteBody(note),
+      refresh: () => refreshNoteRowBody(row, note),
+    };
+  }
+  const id = Number(row.dataset.reminderId);
+  if (!Number.isFinite(id)) return null;
+  const reminder = findReminder(id);
+  if (!reminder) return null;
+  return {
+    lazy: Boolean(reminder.notes_lazy),
+    ensure: () => ensureReminderBody(reminder),
+    refresh: () => refreshReminderRowBody(row, reminder),
+  };
+}
+
+function expandNoteCard(row, id) {
+  const note = row.querySelector('.reminder-notes');
+  const hasNoteText = Boolean(note && note.textContent.trim());
+  if (expandedNoteId === id) {
+    expandedNoteId = null;
+    if (hasNoteText) animateNote(note, false, () => ensureNoteRowVisible(row));
+    else animateTitleOnly(row, false, () => ensureNoteRowVisible(row));
+    return;
+  }
+  if (expandedNoteId) collapseExpandedNote();
+  expandedNoteId = id;
+  if (hasNoteText) animateNote(note, true, () => ensureNoteRowVisible(row));
+  else animateTitleOnly(row, true, () => ensureNoteRowVisible(row));
+}
+
 function toggleNoteForRow(row) {
   if (!row) return;
   const id = row.dataset.reminderId;
-  const note = row.querySelector('.reminder-notes');
-  const hasNoteText = Boolean(note && note.textContent.trim());
-  const collapse = () => {
-    if (hasNoteText) animateNote(note, false, () => ensureNoteRowVisible(row));
-    else animateTitleOnly(row, false, () => ensureNoteRowVisible(row));
-  };
-  if (expandedNoteId === id) {
-    expandedNoteId = null;
-    collapse();
-  } else {
-    if (expandedNoteId) collapseExpandedNote();
-    expandedNoteId = id;
-    if (hasNoteText) animateNote(note, true, () => ensureNoteRowVisible(row));
-    else animateTitleOnly(row, true, () => ensureNoteRowVisible(row));
+  if (expandedNoteId !== id) {
+    const target = rowBodyTarget(row);
+    if (target && target.lazy) {
+      if (row.dataset.bodyLoading === '1') return;
+      row.dataset.bodyLoading = '1';
+      target.ensure().then(() => {
+        if (!row.isConnected) return;
+        target.refresh();
+        delete row.dataset.bodyLoading;
+        expandNoteCard(row, id);
+      }).catch(() => {
+        delete row.dataset.bodyLoading;
+        toast('Could not load note');
+      });
+      return;
+    }
   }
+  expandNoteCard(row, id);
 }
 
 function syncNoteExpanders() {
@@ -7838,6 +7998,54 @@ function syncNoteExpanders() {
   // Notes render in batches, so the expanded note may not be mounted yet right
   // after a render. Keep expandedNoteId until the batch that contains it loads;
   // loadCardBatch() calls this again and expands the row when appended.
+}
+
+function reminderNoteElement(reminder) {
+  if (!(reminder.notes || reminder.notes_html)) return null;
+  const parts = noteParts(reminder.notes || '');
+  const richBody = reminder.notes_html ? String(reminder.notes_html) : '';
+  if (!(parts.text || richBody)) return null;
+  const preview = el('div', {
+    class: 'reminder-note-preview',
+    html: richBody ? safeNoteHtml(richBody, true) : inlineTokensHtml(parts.text),
+  });
+  stripLinks(preview);
+  const full = el('div', {
+    class: 'reminder-note-full',
+    html: richBody ? safeNoteHtml(richBody, false) : inlineTokensHtml(parts.text),
+  });
+  linkifyElement(full);
+  if (richBody) decorateCodeBlocks(full);
+  return {
+    note: el('div', { class: 'reminder-notes' }, [preview, full]),
+    links: parts.links,
+  };
+}
+
+function refreshReminderRowBody(row, reminder) {
+  if (!row || !reminder) return;
+  const changed = reminderNoteElement(reminder);
+  if (!changed) return;
+  const old = row.querySelector('.reminder-notes');
+  if (old && old.classList.contains('is-expanded')) changed.note.classList.add('is-expanded');
+  if (old) old.replaceWith(changed.note);
+  else {
+    const bodyEl = row.querySelector('.reminder-body');
+    if (bodyEl) bodyEl.append(el('div', { class: 'note-wrap' }, [changed.note]));
+  }
+  const oldLinks = row.querySelector('.reminder-links');
+  if (changed.links.length) {
+    const links = el('div', { class: 'reminder-links' });
+    for (const url of changed.links) links.append(linkChip(url));
+    if (oldLinks) oldLinks.replaceWith(links);
+    else {
+      const wrap = changed.note.closest('.note-wrap');
+      if (wrap) wrap.after(links);
+    }
+  } else if (oldLinks) {
+    oldLinks.remove();
+  }
+  syncNoteExpanders();
 }
 
 function reminderRow(reminder, options = {}) {
@@ -7921,30 +8129,13 @@ function reminderRow(reminder, options = {}) {
   }
   const reminderTitle = el('div', { class: 'reminder-title', text: reminder.title });
   body.append(reminderTitle, meta);
-  if (reminder.notes || reminder.notes_html) {
-    const parts = noteParts(reminder.notes || '');
-    const richBody = reminder.notes_html ? String(reminder.notes_html) : '';
-    if (parts.text || richBody) {
-      const expanded = expandedNoteId === String(reminder.id);
-      const preview = el('div', {
-        class: 'reminder-note-preview',
-        html: richBody ? safeNoteHtml(richBody, true) : inlineTokensHtml(parts.text),
-      });
-      stripLinks(preview);
-      const full = el('div', {
-        class: 'reminder-note-full',
-        html: richBody ? safeNoteHtml(richBody, false) : inlineTokensHtml(parts.text),
-      });
-      linkifyElement(full);
-      if (richBody) decorateCodeBlocks(full);
-      const note = el('div', {
-        class: 'reminder-notes' + (expanded ? ' is-expanded' : ''),
-      }, [preview, full]);
-      body.append(el('div', { class: 'note-wrap' }, [note]));
-    }
-    if (parts.links.length) {
+  const reminderNote = reminderNoteElement(reminder);
+  if (reminderNote) {
+    if (expandedNoteId === String(reminder.id)) reminderNote.note.classList.add('is-expanded');
+    body.append(el('div', { class: 'note-wrap' }, [reminderNote.note]));
+    if (reminderNote.links.length) {
       const links = el('div', { class: 'reminder-links' });
-      for (const url of parts.links) links.append(linkChip(url));
+      for (const url of reminderNote.links) links.append(linkChip(url));
       body.append(links);
     }
   }
@@ -8079,6 +8270,12 @@ function reminderRow(reminder, options = {}) {
     html: ICON('copy', 'ic'),
     onclick: async (event) => {
       event.stopPropagation();
+      try {
+        await ensureReminderBody(reminder);
+      } catch {
+        toast('Could not load note');
+        return;
+      }
       const note = inlinePlainText(reminder.notes || '').trim();
       const richBody = reminder.notes_html ? safeNoteHtml(reminder.notes_html, false) : '';
       const htmlBody = richBody || (note
@@ -9448,12 +9645,20 @@ function renderEditorAttachments() {
   syncEditorSubmit();
 }
 
-function openEditor(id) {
+async function openEditor(id) {
   const reminder = id ? findReminder(id) : null;
   if (!foldersFor('reminders').length) {
     toast('Create a folder first');
     openListSheet(null);
     return;
+  }
+  if (reminder) {
+    try {
+      await ensureReminderBody(reminder);
+    } catch {
+      toast('Could not load note');
+      return;
+    }
   }
 
   clearTimeout(parseTimer);
@@ -11269,8 +11474,16 @@ function toggleNoteMore() {
   }
 }
 
-function openNoteEditor(id) {
+async function openNoteEditor(id) {
   const note = id ? noteById(id) : null;
+  if (note) {
+    try {
+      await ensureNoteBody(note);
+    } catch {
+      toast('Could not load note');
+      return;
+    }
+  }
   const editor = richEditorFor($('#n-body'));
   resetRichEditor(editor);
   resetNoteMore();
